@@ -4,8 +4,8 @@
 // there, or makes a U-turn. Each kind is one instanced mesh, so traffic costs two draw calls.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { roads } from './data.js?v=261216204453';
-import { isTouch } from './controls.js?v=261216204453';
+import { roads } from './data.js?v=261227195848';
+import { isTouch } from './controls.js?v=261227195848';
 
 const N = isTouch ? 4 : 7, MAX = isTouch ? 10 : 22, R_KEEP0 = 115, R_SPAWN0 = 85;
 let R_KEEP = R_KEEP0, R_SPAWN = R_SPAWN0;
@@ -139,7 +139,7 @@ export function buildTraffic(scene, cycle) {
       let dy = Math.atan2(dx, dz) - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.yaw += dy * Math.min(1, dt * 6);
       // a gentle shove if the cycle rides into a vehicle
       const bx = cycle.pos.x - c.x, bz = cycle.pos.y - c.z, bd = Math.hypot(bx, bz);
-      const reach = c.car ? 1.35 : 1.5;
+      const reach = c.car ? 1.1 : 1.25;
       if (bd < reach && bd > 0.01) { cycle.pos.set(c.x + bx / bd * reach, c.z + bz / bd * reach); cycle.v *= 0.5; }
       q.setFromAxisAngle(up, c.yaw); m4.compose(p.set(c.x, 0.03, c.z), q, one);
       if (c.car) { meshC.setMatrixAt(nc, m4); meshC.setColorAt(nc, c.tint); nc++; }

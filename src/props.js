@@ -3,12 +3,12 @@
 // Everything that repeats (cycles, lamps...) is instanced so tablets stay smooth.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat, box, cyl, shadowed, signBoard, centroid, faceToward, edgeNormal, area } from './kit.js?v=261216204453';
-import { points, roads, buildings, lawns, trees, BOUNDARY, g } from './data.js?v=261216204453';
-import { isTouch } from './controls.js?v=261216204453';
-import { pointInPoly } from './util.js?v=261216204453';
-import { loadModel, instanceModel } from './models.js?v=261216204453';
-import { NIGHT } from './buildings.js?v=261216204453';
+import { mat, box, cyl, shadowed, signBoard, centroid, faceToward, edgeNormal, area } from './kit.js?v=261227195848';
+import { points, roads, buildings, lawns, trees, BOUNDARY, g } from './data.js?v=261227195848';
+import { isTouch } from './controls.js?v=261227195848';
+import { pointInPoly } from './util.js?v=261227195848';
+import { loadModel, instanceModel } from './models.js?v=261227195848';
+import { NIGHT } from './buildings.js?v=261227195848';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
@@ -145,6 +145,7 @@ function repairStand(root, colliders) {
 }
 
 // ---------------------------------------------------------------- instanced things
+const BIKE = 0.7;   // parked cycles and scooters are drawn at the same scale as the rider's cycle
 function bikeGeometries() {
   // a toy bicycle pointing along local Z: two wheels, a frame, a seat and a handlebar
   const wheel = (z) => new THREE.TorusGeometry(0.42, 0.06, 5, 14).rotateY(Math.PI / 2).translate(0, 0.42, z);
@@ -158,6 +159,7 @@ function bikeGeometries() {
     new THREE.BoxGeometry(0.2, 0.07, 0.34).translate(0, 1.1, -0.42),                       // seat
     new THREE.CylinderGeometry(0.04, 0.04, 0.6, 5).rotateZ(Math.PI / 2).translate(0, 1.25, 0.64), // handlebar
   ]);
+  wheels.scale(BIKE, BIKE, BIKE); frame.scale(BIKE, BIKE, BIKE);
   return { wheels, frame };
 }
 function scooterGeometries() {
@@ -171,6 +173,7 @@ function scooterGeometries() {
     new THREE.CylinderGeometry(0.26, 0.26, 0.16, 10).rotateZ(Math.PI / 2).translate(0, 0.26, -0.55),
     new THREE.BoxGeometry(0.42, 0.12, 0.62).translate(0, 0.84, -0.25),
   ]);
+  body.scale(BIKE, BIKE, BIKE); dark.scale(BIKE, BIKE, BIKE);
   return { body, dark };
 }
 

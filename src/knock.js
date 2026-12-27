@@ -2,10 +2,10 @@
 // traffic cones, blue campus bins and crates. A small home-made rigid-body sim: each thing is a box
 // (or a squat cylinder treated as a box) that slides, tumbles, bounces and settles on its faces.
 import * as THREE from 'three';
-import { mat, shadowed } from './kit.js?v=261216204453';
-import { loadModel, findNode } from './models.js?v=261216204453';
-import { g, points, BOUNDARY } from './data.js?v=261216204453';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261216204453';
+import { mat, shadowed } from './kit.js?v=261227195848';
+import { loadModel, findNode } from './models.js?v=261227195848';
+import { g, points, BOUNDARY } from './data.js?v=261227195848';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261227195848';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const GRAV = 22;
@@ -166,7 +166,7 @@ export function buildKnockables(scene, colliders, fx) {
       for (const b of bodies) {
         const dx = b.p.x - cx, dz = b.p.z - cz;
         if (Math.abs(dx) > 3 || Math.abs(dz) > 3) { if (b.awake) step(b, dt); continue; }
-        const d = Math.hypot(dx, dz), reach = b.r + 0.65;
+        const d = Math.hypot(dx, dz), reach = b.r + 0.38;
         b.cool = Math.max(0, (b.cool || 0) - dt);
         if (d < reach && b.p.y < b.half.y + 1.2) {
           const nx = dx / (d || 1), nz = dz / (d || 1);

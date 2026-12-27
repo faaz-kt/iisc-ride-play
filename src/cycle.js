@@ -2,10 +2,11 @@
 //
 // Heading h: forward direction is (sin h, cos h) in (x, z). h growing = turning left.
 import * as THREE from 'three';
-import { mat } from './kit.js?v=261216204453';
-import { pointInPoly, nearestOnPoly, clamp, wrapAngle } from './util.js?v=261216204453';
-import { BOUNDARY } from './data.js?v=261216204453';
-import { loadModel, findNode } from './models.js?v=261216204453';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mat } from './kit.js?v=261227195848';
+import { pointInPoly, nearestOnPoly, clamp, wrapAngle } from './util.js?v=261227195848';
+import { BOUNDARY } from './data.js?v=261227195848';
+import { loadModel, findNode } from './models.js?v=261227195848';
 
 
 // ---- riding feel (tweak these!) ----
@@ -15,14 +16,46 @@ export const TUNING = {
   accel: 10,
   brake: 26,
   drag: 0.55,        // how quickly you slow down when not pedalling
-  turnRate: 2.5,     // radians per second at speed
-  radius: 0.75,      // collision size
+  turnRate: 2.8,     // radians per second at speed
+  size: 0.6,         // how big the cycle and rider are drawn (1 = the old, giant size)
+  radius: 0.4,       // collision size (goes with size)
 };
+
+// A soft painted sky (bright above, warm ground below) that the cycle and rider reflect. It fills in their
+// shaded side and gives the paint a gentle shine. Only used on them, so it costs very little.
+const skyMap = (() => {
+  const W = 32, H = 16, d = new Uint8Array(W * H * 4);
+  const top = [225, 238, 255], mid = [255, 244, 226], low = [150, 132, 104];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {   // row 0 is the bottom
+    const t = y / (H - 1), a = t < 0.5 ? low : mid, b = t < 0.5 ? mid : top, k = t < 0.5 ? t * 2 : t * 2 - 1;
+    for (let c = 0; c < 3; c++) d[(y * W + x) * 4 + c] = a[c] + (b[c] - a[c]) * k;
+    d[(y * W + x) * 4 + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, W, H); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+})();
+const smoothMats = new Map();
+// The smooth, slightly shiny copy of a material (by colour and roughness), shared by everything on the cycle.
+function smooth(src) {
+  const key = src.color.getHexString() + src.roughness + src.metalness + src.emissive.getHexString();
+  if (!smoothMats.has(key)) {
+    const m = src.clone(); m.flatShading = false; m.envMap = skyMap; m.envMapIntensity = 0.7; smoothMats.set(key, m);
+  }
+  return smoothMats.get(key);
+}
+const paint = (color, roughness = 0.75) => smooth(new THREE.MeshStandardMaterial({ color, roughness }));
+// Rounds off a model's shading; edges sharper than the angle stay crisp.
+function soften(root) {
+  root.traverse((o) => { if (o.isMesh) { o.geometry = toCreasedNormals(o.geometry, 0.95); o.material = smooth(o.material); } });
+}
 
 const C = {
   frame: '#ff4f6d', frame2: '#ffd23f', tyre: '#2b2f3a', rim: '#2ec4b6', seat: '#3a2e39',
-  basket: '#ffb703', shirt: '#3a86ff', skin: '#e9b98c', helmet: '#ff7a3d', shorts: '#264653',
+  shirt: '#3a86ff', skin: '#d99f70', hair: '#2b1d18', shorts: '#264653',
 };
+
+const _hip = new THREE.Vector3(), _ank = new THREE.Vector3(), _knee = new THREE.Vector3(), _dir = new THREE.Vector3(), _bend = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+const THIGH = 0.57, SHIN = 0.56;   // leg lengths, hip to knee to ankle
 
 function cyl(a, b, r, color) {
   // cylinder from point a to point b
@@ -53,6 +86,7 @@ export class Cycle {
     this.root = new THREE.Group();        // position + heading
     this.body = new THREE.Group();        // lean + bounce
     this.root.add(this.body);
+    this.root.scale.setScalar(TUNING.size);
     scene.add(this.root);
 
     const R = 0.52; // wheel centre height
@@ -72,7 +106,6 @@ export class Cycle {
       cyl([-0.38, 1.58, 0.52], [0.38, 1.58, 0.52], 0.04, C.tyre), // handlebar
     );
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.38), mat(C.seat)); seat.position.set(0, 1.3, -0.3); this.body.add(seat);
-    const basket = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 0.4), mat(C.basket)); basket.position.set(0, 1.35, 0.92); basket.castShadow = true; this.body.add(basket);
     const bell = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), mat('#e0e0e0')); bell.position.set(0.25, 1.65, 0.5); this.body.add(bell);
 
     // pedals / crank
@@ -87,19 +120,26 @@ export class Cycle {
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.45, 4, 8), mat(C.shirt));
     torso.position.set(0, 1.78, -0.12); torso.rotation.x = 0.45; torso.castShadow = true;
     const headM = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), mat(C.skin)); headM.position.set(0, 2.32, 0.05); headM.castShadow = true;
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(C.helmet)); helmet.position.set(0, 2.36, 0.04);
-    this.rider.add(torso, headM, helmet,
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(C.hair)); hair.position.set(0, 2.36, 0.04);
+    this.rider.add(torso, headM, hair,
       cyl([0.2, 2.0, 0.02], [0.36, 1.6, 0.52], 0.06, C.shirt),
       cyl([-0.2, 2.0, 0.02], [-0.36, 1.6, 0.52], 0.06, C.shirt));
-    // legs are rebuilt every frame to follow the pedals
+    // legs bend at the knee and follow the pedals every frame (see sync): shorts, shin, sock and trainer
     this.legs = new THREE.Group(); this.body.add(this.legs);
-    this.legMeshes = [0, 1].map(() => {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 1, 6), mat(C.shorts)); m.castShadow = true; this.legs.add(m); return m;
-    });
+    const add = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; this.legs.add(o); return o; };
+    this.legParts = [0, 1].map(() => ({
+      thigh: add(new THREE.CylinderGeometry(0.088, 0.108, THIGH * 0.8, 14).translate(0, -THIGH * 0.1, 0), paint(C.shorts)),
+      thighSkin: add(new THREE.CylinderGeometry(0.066, 0.07, THIGH, 12), paint(C.skin, 0.7)),
+      knee: add(new THREE.SphereGeometry(0.068, 12, 8), paint(C.skin, 0.7)),
+      shin: add(new THREE.CylinderGeometry(0.044, 0.066, SHIN, 12), paint(C.skin, 0.7)),
+      sock: add(new THREE.CylinderGeometry(0.05, 0.054, 0.13, 12).translate(0, -SHIN / 2 + 0.06, 0), paint('#fbf7ee')),
+      shoe: add(new THREE.CapsuleGeometry(0.062, 0.14, 4, 12).rotateX(Math.PI / 2).scale(1, 0.85, 1).translate(0, 0, 0.05), paint('#f4f1ea', 0.6)),
+      sole: add(new THREE.BoxGeometry(0.11, 0.03, 0.25).translate(0, -0.05, 0.05), paint('#e8473a')),
+    }));
 
     // soft blob shadow helper so the cycle reads well even in building shadow
-    const blob = new THREE.Mesh(new THREE.CircleGeometry(0.9, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.12, depthWrite: false }));
-    blob.rotation.x = -Math.PI / 2; blob.scale.set(0.7, 1.4, 1); blob.position.y = 0.07; this.root.add(blob);
+    const blob = new THREE.Mesh(new THREE.CircleGeometry(0.9, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.2, depthWrite: false }));
+    blob.rotation.x = -Math.PI / 2; blob.scale.set(0.7, 1.4, 1); blob.position.y = 0.04 / TUNING.size; this.root.add(blob);
 
     this.pos = new THREE.Vector2();
     this.reset(0, 0, Math.PI);
@@ -118,16 +158,11 @@ export class Cycle {
     for (const g of [this.front, this.rear, this.rider]) for (const o of g.children) o.visible = false;
     for (const o of this.crank.children) if (o.isMesh) o.visible = false;
     this.body.add(frame); this.front.add(wf); this.rear.add(wr); this.crank.add(crank); this.rider.add(rider);
-    // chunkier legs with trainers, to match the toy rider
-    for (const leg of this.legMeshes) {
-      leg.geometry.dispose(); leg.geometry = new THREE.CylinderGeometry(0.085, 0.075, 1, 8);
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.1, 0.24), mat('#f4f1ea')); shoe.castShadow = true;
-      leg.userData.shoe = shoe; this.legs.add(shoe);
-    }
+    for (const o of [frame, wf, wr, crank, rider]) soften(o);
   }
 
   reset(x, z, heading) {
-    this.pos.set(x, z); this.h = heading; this.v = 0; this.lean = 0; this.wheelA = 0;
+    this.pos.set(x, z); this.h = heading; this.v = 0; this.lean = 0; this.wheelA = 0; this.pedalA = 0;
     this.hop = 0; this.hopV = 0; this.turn = 0; this.stickMode = null;
     this.sync();
   }
@@ -174,21 +209,29 @@ export class Cycle {
 
     // steering: a bit of turning even when slow, full turning once moving
     // (with the stick it can swing round on the spot, so pointing anywhere works even from standstill)
-    const grip = stickTurn ? 1 : Math.min(1, Math.abs(this.v) / 3) * 0.8 + 0.2;
+    const grip = stickTurn ? 1 : Math.min(1, Math.abs(this.v) / 2) * 0.7 + 0.3;
     const dir = this.v < -0.1 && !stickTurn ? -1 : 1;
     const turn = steer * T.turnRate * grip * dir;
     this.turn += (turn - this.turn) * Math.min(1, dt * 10);
     this.h += this.turn * dt;
 
-    // move
-    const f = this.forward;
-    this.pos.x += f.x * this.v * dt;
-    this.pos.y += f.y * this.v * dt;
-
-    // collide
-    const hit = this.collide(colliders);
-    if (hit && Math.abs(this.v) > 2.5) { this.hopV = Math.min(4, Math.abs(this.v) * 0.35); }
-    if (hit) this.v *= -0.25;
+    // move in short steps, so the small cycle can't jump through a thin wall at full speed
+    const f = this.forward, go = Math.sign(this.v);
+    const steps = Math.max(1, Math.ceil(Math.abs(this.v) * dt / (T.radius * 0.5)));
+    let into = -1;   // how squarely it met something: 1 = head on, 0 = just brushing along it
+    for (let i = 0; i < steps; i++) {
+      this.pos.x += f.x * this.v * dt / steps;
+      this.pos.y += f.y * this.v * dt / steps;
+      const ox = this.pos.x, oz = this.pos.y;
+      if (!this.collide(colliders)) continue;
+      const px = this.pos.x - ox, pz = this.pos.y - oz, pl = Math.hypot(px, pz) || 1;
+      into = Math.max(into, -(px * f.x + pz * f.y) / pl * go);
+    }
+    // head on: a small bounce back. At a slant: slide along it, losing only some speed
+    if (into > 0.75) {
+      if (Math.abs(this.v) > 2.5) this.hopV = Math.min(3, Math.abs(this.v) * 0.25);
+      this.v *= -0.25;
+    } else if (into > 0) this.v *= Math.max(0, 1 - into * 4 * dt);
 
     // stay inside the campus wall (the wall itself is a collider too; this catches any slip through a gate)
     if (!pointInPoly(this.pos.x, this.pos.y, BOUNDARY)) {
@@ -201,7 +244,8 @@ export class Cycle {
     this.hopV -= 14 * dt; this.hop = Math.max(0, this.hop + this.hopV * dt); if (this.hop === 0 && this.hopV < 0) this.hopV = 0;
     const targetLean = clamp(-this.turn * Math.abs(this.v) * 0.035, -0.4, 0.4);
     this.lean += (targetLean - this.lean) * Math.min(1, dt * 6);
-    this.wheelA += (this.v / 0.52) * dt;
+    this.wheelA += (this.v / (0.52 * T.size)) * dt;
+    this.pedalA += clamp(this.v * 1.05, -4, 11) * dt;   // feet keep a believable pace even flat out
     this.sync(dt);
   }
 
@@ -231,26 +275,34 @@ export class Cycle {
   }
 
   sync(dt = 0) {
-    this.root.position.set(this.pos.x, 0, this.pos.y);
+    this.root.position.set(this.pos.x, 0.045, this.pos.y);   // on top of the road surface
     this.root.rotation.y = this.h;
     this.body.rotation.z = this.lean;
-    const bob = Math.abs(this.v) > 0.5 ? Math.sin(this.wheelA * 1.2) * 0.03 : 0;
+    const bob = Math.abs(this.v) > 0.5 ? Math.sin(this.pedalA * 2) * 0.02 : 0;
     this.body.position.y = this.hop + bob;
     this.front.rotation.x = this.wheelA; this.rear.rotation.x = this.wheelA;
     this.front.rotation.y = clamp(this.turn * 0.25, -0.5, 0.5);
-    this.crank.rotation.x = this.wheelA * 0.55;
+    this.crank.rotation.x = this.pedalA;
     this.rider.rotation.x = Math.abs(this.v) > 6 ? 0.08 : 0;
-    // legs: hip -> pedal
-    this.body.updateMatrixWorld(true);
-    const hipL = new THREE.Vector3(0.12, 1.42, -0.2), hipR = new THREE.Vector3(-0.12, 1.42, -0.2);
-    const toBody = (o) => { const v = new THREE.Vector3(); o.getWorldPosition(v); return this.body.worldToLocal(v); };
-    [[hipL, toBody(this.pedalL)], [hipR, toBody(this.pedalR)]].forEach(([a, b], i) => {
-      const m = this.legMeshes[i];
-      const len = a.distanceTo(b);
-      m.scale.set(1, len, 1);
-      m.position.copy(a).add(b).multiplyScalar(0.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-      if (m.userData.shoe) m.userData.shoe.position.set(b.x, b.y + 0.05, b.z + 0.04);
+    // legs: hip -> knee -> ankle. The knee sits where thigh and shin meet, always bending forward
+    const ca = Math.cos(this.pedalA), sa = Math.sin(this.pedalA);
+    this.legParts.forEach((L, i) => {
+      const sd = i ? -1 : 1, x = sd * 0.2;
+      _hip.set(sd * 0.115, 1.4, -0.2);
+      _ank.set(x, 0.55 + sd * 0.22 * ca + 0.13, -0.05 + sd * 0.22 * sa - 0.03);
+      _dir.subVectors(_ank, _hip); const d = Math.min(_dir.length(), THIGH + SHIN - 0.005); _dir.normalize();
+      const along = (THIGH * THIGH - SHIN * SHIN + d * d) / (2 * d), out = Math.sqrt(Math.max(0, THIGH * THIGH - along * along));
+      _bend.set(sd * 0.12, 0, 1); _bend.addScaledVector(_dir, -_bend.dot(_dir)).normalize();
+      _knee.copy(_hip).addScaledVector(_dir, along).addScaledVector(_bend, out);
+      const span = (o, a, b) => { o.position.addVectors(a, b).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(_up, _dir.subVectors(a, b).normalize()); };
+      span(L.thigh, _hip, _knee); L.thigh.position.addScaledVector(_dir, THIGH * 0.2); span(L.thighSkin, _hip, _knee);
+      L.knee.position.copy(_knee);
+      span(L.shin, _knee, _ank); L.sock.position.copy(L.shin.position); L.sock.quaternion.copy(L.shin.quaternion);
+      L.shoe.position.set(_ank.x, _ank.y - 0.045, _ank.z + 0.01); L.sole.position.copy(L.shoe.position);
+      L.shoe.rotation.x = L.sole.rotation.x = 0.12 * sa * sd;
     });
   }
+
+  // how bright the sky around the rider is (1 = day, 0 = night)
+  setDaylight(k) { for (const m of smoothMats.values()) m.envMapIntensity = 0.34 + 0.36 * k; }
 }

@@ -1,18 +1,19 @@
 // IISc Ride: entry point. Sets up the renderer, camera, light, world and cycle, then runs the game loop.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=261216204453';
-import { buildKnockables } from './knock.js?v=261216204453';
-import { buildFx } from './fx.js?v=261216204453';
-import { Cycle } from './cycle.js?v=261216204453';
-import { input, readInput, setupTouch, isTouch } from './controls.js?v=261216204453';
-import { g, roads, buildings, BOUNDS } from './data.js?v=261216204453';
-import { centroid } from './kit.js?v=261216204453';
-import { buildMinimap } from './minimap.js?v=261216204453';
-import { buildTraffic } from './traffic.js?v=261216204453';
-import { buildLife } from './life.js?v=261216204453';
-import { buildDayNight } from './daynight.js?v=261216204453';
-import { buildSound } from './sound.js?v=261216204453';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261216204453';
+import { buildWorld } from './world.js?v=261227195848';
+import { buildKnockables } from './knock.js?v=261227195848';
+import { buildFx } from './fx.js?v=261227195848';
+import { NIGHT } from './buildings.js?v=261227195848';
+import { Cycle } from './cycle.js?v=261227195848';
+import { input, readInput, setupTouch, isTouch } from './controls.js?v=261227195848';
+import { g, roads, buildings, BOUNDS } from './data.js?v=261227195848';
+import { centroid } from './kit.js?v=261227195848';
+import { buildMinimap } from './minimap.js?v=261227195848';
+import { buildTraffic } from './traffic.js?v=261227195848';
+import { buildLife } from './life.js?v=261227195848';
+import { buildDayNight } from './daynight.js?v=261227195848';
+import { buildSound } from './sound.js?v=261227195848';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261227195848';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -79,9 +80,9 @@ cycle.reset(START.x, START.z, START.h);
 let camYaw = Math.PI;          // camera sits north of the cycle, looking south
 let camYawTarget = camYaw;
 let introT = 1;
-let zoom = 0.8;   // a bit closer than before, so the toy cycle reads well (wheel or pinch to zoom)
+let zoom = 0.62;   // a bit closer than before, so the toy cycle reads well (wheel or pinch to zoom)
 const camTarget = new THREE.Vector3(START.x, 0, START.z);
-const zoomLimits = () => (exploring ? [0.5, 4] : [0.55, 1.8]);
+const zoomLimits = () => (exploring ? [0.5, 4] : [0.42, 1.8]);
 function setZoom(z) { const [a, b] = zoomLimits(); zoom = THREE.MathUtils.clamp(z, a, b); }
 addEventListener('wheel', (e) => { setZoom(zoom * (e.deltaY > 0 ? 1.08 : 0.92)); }, { passive: true });
 addEventListener('keydown', (e) => {
@@ -582,12 +583,12 @@ function frameInner() {
   if (started && !exploring) {
     dustT -= dt;
     const skid = Math.abs(cycle.v) > 5 && (inp.brake || Math.abs(cycle.turn) > 1.6);
-    if (skid && dustT <= 0) { dustT = 0.06; const f = cycle.forward; effects.puff(cycle.pos.x - f.x * 0.7, 0.15, cycle.pos.y - f.y * 0.7, 1, 0.6); }
+    if (skid && dustT <= 0) { dustT = 0.06; const f = cycle.forward; effects.puff(cycle.pos.x - f.x * 0.45, 0.1, cycle.pos.y - f.y * 0.45, 1, 0.4); }
   }
   effects.update(dt);
   placeCamera(dt);
   minimap.update(dt);
-  updateDayNight(dt);
+  updateDayNight(dt); cycle.setDaylight(1 - NIGHT.k);
   updateSound(dt, exploring ? 0 : cycle.v, time);
   if (toastT > 0 && (toastT -= dt) <= 0) toast.classList.remove('on');
   { const lx = exploring ? flyPoint.x : cycle.pos.x, lz = exploring ? flyPoint.z : cycle.pos.y; const spread = exploring ? Math.max(1, zoom / 0.9) : 1; updateLife(dt, time, lx, lz, exploring, spread); updateTraffic(started ? dt : 0, lx, lz, exploring, spread); }   // people, dogs and vehicles only in explore mode (the map view)
