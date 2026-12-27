@@ -1,20 +1,20 @@
 // IISc Ride: entry point. Sets up the renderer, camera, light, world and cycle, then runs the game loop.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=261227211800';
-import { buildKnockables } from './knock.js?v=261227211800';
-import { buildFx } from './fx.js?v=261227211800';
-import { NIGHT } from './buildings.js?v=261227211800';
-import { Cycle } from './cycle.js?v=261227211800';
-import { Bird } from './bird.js?v=261227211800';
-import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=261227211800';
-import { g, roads, buildings, BOUNDS } from './data.js?v=261227211800';
-import { centroid } from './kit.js?v=261227211800';
-import { buildMinimap } from './minimap.js?v=261227211800';
-import { buildTraffic } from './traffic.js?v=261227211800';
-import { buildLife } from './life.js?v=261227211800';
-import { buildDayNight } from './daynight.js?v=261227211800';
-import { buildSound } from './sound.js?v=261227211800';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261227211800';
+import { buildWorld } from './world.js?v=261227211952';
+import { buildKnockables } from './knock.js?v=261227211952';
+import { buildFx } from './fx.js?v=261227211952';
+import { NIGHT } from './buildings.js?v=261227211952';
+import { Cycle } from './cycle.js?v=261227211952';
+import { Bird } from './bird.js?v=261227211952';
+import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=261227211952';
+import { g, roads, buildings, BOUNDS } from './data.js?v=261227211952';
+import { centroid } from './kit.js?v=261227211952';
+import { buildMinimap } from './minimap.js?v=261227211952';
+import { buildTraffic } from './traffic.js?v=261227211952';
+import { buildLife } from './life.js?v=261227211952';
+import { buildDayNight } from './daynight.js?v=261227211952';
+import { buildSound } from './sound.js?v=261227211952';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261227211952';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -27,7 +27,20 @@ renderer.setPixelRatio(pixelRatio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+// Our own colour curve instead of the film-like one, which turned every shadow black: colours stay the colours
+// they were painted (toy-like), bright spots roll off softly, shadows lean a little blue and lights a little warm.
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `
+vec3 CustomToneMapping( vec3 color ) {
+  color *= toneMappingExposure * 1.08;
+  float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
+  color = max( mix( vec3( l ), color, 1.14 ), 0.0 );
+  color *= mix( vec3( 0.93, 0.98, 1.12 ), vec3( 1.035, 1.0, 0.95 ), smoothstep( 0.02, 0.5, l ) );
+  float peak = max( color.r, max( color.g, color.b ) );
+  const float s = 0.72;
+  if ( peak > s ) { float d = 1.0 - s, np = 1.0 - d * d / ( peak + d - s ); color *= np / peak; color = mix( vec3( np ), color, 1.0 / ( 0.16 * ( peak - np ) + 1.0 ) ); }
+  return saturate( color );
+}`);
+renderer.toneMapping = THREE.CustomToneMapping;
 renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();

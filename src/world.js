@@ -3,12 +3,14 @@
 // Everything is in GAME UNITS (1 unit = 2 real metres); src/data.js already holds them that way.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildings, roads, lawns, trees, treeSpecies, groundTex, BOUNDS } from './data.js?v=261227211800';
-import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=261227211800';
-import { buildBuildings } from './buildings.js?v=261227211800';
-import { buildProps } from './props.js?v=261227211800';
-import { buildLabels } from './labels.js?v=261227211800';
-import { loadModel, modelParts } from './models.js?v=261227211800';
+import { buildings, roads, lawns, trees, treeSpecies, groundTex, BOUNDS } from './data.js?v=261227211952';
+import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=261227211952';
+import { buildBuildings } from './buildings.js?v=261227211952';
+import { buildProps } from './props.js?v=261227211952';
+import { buildLabels } from './labels.js?v=261227211952';
+import { fluff, leafMaterial, farCrown } from './foliage.js?v=261227211952';
+import { isTouch } from './controls.js?v=261227211952';
+import { loadModel, modelParts } from './models.js?v=261227211952';
 
 export const COLORS = {
   grass: '#98c662', grassEdge: '#8bba57', lawn: '#a9d372', dirt: '#c9a777', play: '#e6c995', clay: '#e2b45a',
@@ -142,6 +144,13 @@ function bloomOf(sp) {   // 0 (not flowering) .. 1 (peak); the first and last mo
   return (i === 0 || i === b.length - 1) && b.length > 2 ? 0.6 : 1;
 }
 
+// how each crown is made leafy: card size (model units), how densely, how round (see src/foliage.js)
+const FLUFF = {
+  tree_rain: { size: 1.25, cover: 1.5, round: 0.3 }, tree_gulmohar: { size: 1.1, cover: 1.5, round: 0.35 }, tree_dome: { size: 1.15, cover: 1.45, round: 0.5 },
+  tree_open: { size: 0.85, cover: 1.4, round: 0.35 }, tree_banyan: { size: 1.7, cover: 1.4, round: 0.35 }, tree_kadamba: { size: 1.1, cover: 1.4, round: 0.4 },
+  tree_tall: { size: 0.95, cover: 1.35, round: 0.35 }, tree_ashoka: { size: 0.7, cover: 1.25, round: 0.55 },
+};
+
 // gentle wind: crowns, flowers and palm fronds sway (vertex shader; higher parts move more)
 const WIND = { value: 0 };
 function addWind(material, amp) {
@@ -184,7 +193,8 @@ function buildTrees(root) {
     // each tree a little lighter/darker and warmer/cooler than its neighbours
     const h = Math.sin(i * 12.9898) * 43758.5453, r = h - Math.floor(h);
     const bl = bloomOf(sp);
-    color.set(sp.leaf).offsetHSL((r - 0.5) * 0.035, (r - 0.5) * 0.08, (r - 0.5) * 0.07);
+    const h2 = Math.sin(i * 78.233) * 43758.5453, r2 = h2 - Math.floor(h2);
+    color.set(sp.leaf).offsetHSL(-0.018 + (r - 0.5) * 0.05, 0.06 + (r2 - 0.5) * 0.1, 0.13 + (r2 - 0.5) * 0.09);
     if (bl && sp.mix) color.lerp(flower.set(sp.fl), sp.mix * bl);
     return { x, z, sp, sx, sy, ks, q, leaf: color.clone(), bloom: bl, k: 1, slot: -1 };
   });
@@ -224,9 +234,11 @@ function buildTrees(root) {
       for (const part of modelParts(model)) {
         const matName = part.material.name || '';
         const role = part.part === 'flowers' ? 'flowers' : part.part === 'crown' ? 'crown' : matName === 'bark' ? 'bark' : 'other';
-        const material = part.material.clone();
+        const leafy = role === 'crown' && FLUFF[name];
+        const material = leafy ? leafMaterial({ windUniform: WIND, wind: 0.009 }) : part.material.clone();
         if (role !== 'other') material.color.set('#ffffff');   // the instance colour carries the species colour
-        if (role === 'crown' || role === 'flowers') addWind(material, name === 'tree_tala' || name === 'palm' ? 0.012 : 0.009);
+        if (leafy) part.geo = fluff(part.geo, { ...leafy, cover: leafy.cover * (isTouch ? 0.7 : 1), size: leafy.size * (isTouch ? 1.12 : 1), max: isTouch ? 170 : 300 });
+        else if (role === 'crown' || role === 'flowers') addWind(material, name === 'tree_tala' || name === 'palm' ? 0.012 : 0.009);
         const im = new THREE.InstancedMesh(part.geo, material, grp.list.length);
         im.castShadow = true; im.receiveShadow = role !== 'crown' && role !== 'flowers';   // crowns don't self-shadow (cleaner, toy-like)
         im.frustumCulled = false;   // only nearby trees are packed in (below), so the whole-set bounds would be stale
@@ -290,12 +302,15 @@ function buildTrees(root) {
       const t = base[i];
       if (Math.abs(t.x - cx) <= R * 0.92 && Math.abs(t.z - cz) <= R * 0.92 && (t.x - cx) ** 2 + (t.z - cz) ** 2 <= (R * 0.92) ** 2) continue;
       const r = farR[i];
-      _m4.compose(_p.set(t.x, r * 1.25, t.z), t.q, _s.set(r, r * 0.8, r)); far.setMatrixAt(j, _m4); far.setColorAt(j, t.leaf); j++;
+      if (farMax && ((t.x - cx) ** 2 + (t.z - cz) ** 2 > farMax * farMax)) continue;   // lost in the haze anyway
+      _m4.compose(_p.set(t.x, r * 1.25, t.z), t.q, _s.set(r, r * 0.86, r)); far.setMatrixAt(j, _m4); far.setColorAt(j, t.leaf); j++;
     }
+    far.geometry = isTouch && j > 1600 ? farLow : farHigh;
     far.count = j; far.instanceMatrix.needsUpdate = true; if (far.instanceColor) far.instanceColor.needsUpdate = true;
   }
   const farR = trees.map((t) => Math.max(1.2, t[2] * 0.9));
-  const far = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true }), trees.length);
+  const farHigh = farCrown(isTouch ? 1 : 2), farLow = farCrown(0); let farMax = 0;
+  const far = new THREE.InstancedMesh(farHigh, leafMaterial({ cards: false, windUniform: WIND }), trees.length);
   far.count = 0; far.frustumCulled = false; far.receiveShadow = false; far.castShadow = false;
   far.setColorAt(0, new THREE.Color());
   root.add(far);
@@ -304,6 +319,7 @@ function buildTrees(root) {
   function update(cam, px, pz, dt, eye) {
     if (!ready || !cam) return;
     const R = Math.min(420, Math.max(32 + 2.3 * Math.max(10, cam.y), eye.horizon * (eye.touch ? 70 : 110)));
+    farMax = cam.y < 40 ? 300 : 0;
     if (!packed || Math.hypot(px - packed.cx, pz - packed.cz) > 7 || Math.abs(R - packed.R) > packed.R * 0.12) pack(px, pz, R * 1.1);
     // ducking: trees between the camera and the cycle shrink out of the way, and grow back after
     seg.set(px - cam.x, eye.eyeY - cam.y, pz - cam.z);
@@ -370,36 +386,52 @@ function buildPetals(root, trees) {
 
 // ---------------------------------------------------------------- sky + clouds
 export const SKY = { paint: null };
+const SUN_DIR = new THREE.Vector3(-58, 58, -16).normalize();   // same as SUN_OFFSET in src/main.js
 function buildSky(scene) {
-  const geo = new THREE.SphereGeometry(900, 32, 16);
-  const cols = [], top = new THREE.Color('#78bfe8'), hor = new THREE.Color('#fbeedd'), c = new THREE.Color();
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) { const t = Math.max(0, pos.getY(i) / 900); c.copy(hor).lerp(top, Math.pow(t, 0.55)); cols.push(c.r, c.g, c.b); }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  // day/night (src/daynight.js) repaints the sky
-  SKY.paint = (topHex, horHex, cloudK) => {
-    top.set(topHex); hor.set(horHex);
-    const col = geo.attributes.color;
-    for (let i = 0; i < pos.count; i++) { const t = Math.max(0, pos.getY(i) / 900); c.copy(hor).lerp(top, Math.pow(t, 0.55)); col.setXYZ(i, c.r, c.g, c.b); }
-    col.needsUpdate = true;
-    cm.color.setScalar(0.25 + 0.75 * cloudK); cm.emissiveIntensity = 0.25 * cloudK;
-  };
-  scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })));
-  const clouds = new THREE.Group();
-  var cm = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true, fog: false, emissive: '#fff3e6', emissiveIntensity: 0.25 });
-  for (let i = 0; i < 10; i++) {
-    const cl = new THREE.Group();
-    for (let j = 0; j < 4; j++) {
-      const s = new THREE.Mesh(new THREE.IcosahedronGeometry(3 + ((i * 7 + j * 3) % 5) * 0.7, 1), cm);
-      s.position.set(j * 4 - 6, (j % 2) * 1.5, (j * 5) % 3); s.scale.y = 0.65; cl.add(s);
+  const U = { top: { value: new THREE.Color('#5fb4ea') }, hor: { value: new THREE.Color('#fbeedd') }, haze: { value: new THREE.Color('#eee3cd') },
+    sun: { value: new THREE.Color('#ffd9a6') }, dir: { value: SUN_DIR }, night: { value: 0 } };
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), new THREE.ShaderMaterial({
+    uniforms: U, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 top, hor, haze, sun, dir; uniform float night; varying vec3 vD;
+      float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      void main(){
+        vec3 d = normalize(vD); float h = max(d.y, 0.0), s = max(dot(d, dir), 0.0);
+        vec3 c = mix(hor, top, pow(smoothstep(0.0, 0.75, h), 0.6));
+        c = mix(haze, c, smoothstep(0.0, 0.13, d.y));                       // melts into the fog at the horizon
+        c += sun * (pow(s, 5.0) * 0.16 + pow(s, 40.0) * 0.3) * (1.0 - night * 0.7);
+        c += sun * smoothstep(0.9985, 0.9991, s) * mix(1.6, 0.9, night);    // the sun (or moon) itself
+        if (night > 0.3) { vec3 q = floor(d * 170.0); float r = hash(q); vec3 f = fract(d * 170.0) - 0.5; c += step(0.9965, r) * smoothstep(0.35, 0.0, length(f)) * (night - 0.3) * smoothstep(0.05, 0.3, h) * 1.1; }
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` }));
+  sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+  // plump toy clouds with flat bottoms, drifting in a wide ring round the campus
+  const cm = new THREE.MeshLambertMaterial({ color: '#ffffff', fog: false, emissive: '#dfe9f5', emissiveIntensity: 0.42 });
+  const puff = (seed) => {
+    const parts = []; let x = -9;
+    for (let j = 0; j < 7; j++) {
+      const k = Math.sin(seed * 3.1 + j * 2.3), r = 2.6 + (1 - Math.abs(j - 3) / 3.4) * 3.6 + k * 0.9;
+      parts.push(new THREE.IcosahedronGeometry(r, 3).translate(x, r * 0.42, k * 2.6)); x += 2.3 + r * 0.32;
     }
-    const a = (i / 10) * Math.PI * 2;
-    cl.position.set(Math.cos(a) * (110 + i * 9), 60 + (i % 3) * 8, Math.sin(a) * (110 + i * 9));
-    clouds.add(cl);
+    const g = mergeGeometries(parts), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, p.getY(i) * 0.12);
+    return g;
+  };
+  const clouds = new THREE.Group();
+  for (let i = 0; i < 14; i++) {
+    const m = new THREE.Mesh(puff(i), cm), a = (i / 14) * Math.PI * 2 + Math.sin(i * 5) * 0.2, R = 230 + ((i * 37) % 5) * 45, k = 1.5 + ((i * 13) % 4) * 0.45;
+    m.position.set(Math.cos(a) * R, 78 + ((i * 29) % 6) * 13, Math.sin(a) * R); m.rotation.y = -a + Math.PI / 2; m.scale.set(k * 1.15, k * 0.8, k); clouds.add(m);
   }
   scene.add(clouds);
-  // clouds hide when the camera rises above them (explore mode, zoomed far out)
-  return (dt, camY = 0) => { clouds.rotation.y += dt * 0.004; clouds.visible = camY < 52; };
+  // day/night (src/daynight.js) repaints the sky
+  SKY.paint = (topHex, horHex, cloudK, hazeHex, sunHex, night) => {
+    U.top.value.set(topHex); U.hor.value.set(horHex); U.haze.value.set(hazeHex || horHex); if (sunHex) U.sun.value.set(sunHex); U.night.value = night || 0;
+    cm.color.setScalar(0.2 + 0.8 * cloudK); cm.emissive.set(horHex); cm.emissiveIntensity = 0.12 + 0.34 * cloudK;
+  };
+  // clouds and sky travel with the camera; the clouds hide when it rises above them (map view, zoomed far out)
+  return (dt, cam, high) => { clouds.rotation.y += dt * 0.003; clouds.visible = !high; if (cam) { sky.position.set(cam.x, 0, cam.z); clouds.position.set(cam.x * 0.85, 0, cam.z * 0.85); } };
 }
 
 // ---------------------------------------------------------------- main entry
@@ -437,7 +469,7 @@ export function buildWorld(scene) {
     // returns the name of the building the cycle is next to (or null)
     // eye: { horizon: 0..1 how much of the horizon shows, eyeY: height of what the camera follows, touch }
     update(dt, time, px, pz, cam, labelRange = 1, eye = { horizon: 0, eyeY: 1 }) {
-      WIND.value = time; updatePetals(dt, time); updateSky(dt, cam ? cam.y : 0); b.update(dt, time);
+      WIND.value = time; updatePetals(dt, time); updateSky(dt, cam, !!cam && cam.y > 66 + eye.eyeY); b.update(dt, time);
       const reach = Math.max(labelRange, 1 + eye.horizon * (eye.touch ? 0.35 : 0.9));
       b.setNear(px, pz, reach); props.update(px, pz, labelRange);
       if (cam) updateTrees(cam, px, pz, dt, eye);

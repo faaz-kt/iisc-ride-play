@@ -3,15 +3,15 @@
 // sheets), and hand-made extras for the landmarks (Main Building tower, Library glass front, signs...).
 // The New UG Complex is a building site: blue sheet barriers all round and tower cranes.
 import * as THREE from 'three';
-import { loadModel } from './models.js?v=261227211800';
+import { loadModel } from './models.js?v=261227211952';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   mat, flatMat, shadowed, box, cyl, signBoard, area, perimeter, centroid, offsetPoly, faceToward, groupOnFace,
   wallsGeo, capGeo, slopeGeo,
-} from './kit.js?v=261227211800';
-import { points, g as g2, roads as _roads } from './data.js?v=261227211800';
-import { pointInPoly } from './util.js?v=261227211800';
-import { isTouch } from './controls.js?v=261227211800';
+} from './kit.js?v=261227211952';
+import { points, g as g2, roads as _roads } from './data.js?v=261227211952';
+import { pointInPoly } from './util.js?v=261227211952';
+import { isTouch } from './controls.js?v=261227211952';
 
 // ---------------------------------------------------------------- wall textures
 // Each texture is one "bay": 2 units wide (one window) and one floor tall, or two floors for the

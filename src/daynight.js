@@ -2,8 +2,9 @@
 // button cycles Live -> Day -> Sunset -> Night. ?time=21 in the address sets a fixed hour.
 // At night: dark blue sky, moonlight, the street lamps glow with pools of light, windows light up.
 import * as THREE from 'three';
-import { NIGHT } from './buildings.js?v=261227211800';
-import { SKY } from './world.js?v=261227211800';
+import { NIGHT } from './buildings.js?v=261227211952';
+import { LEAF } from './foliage.js?v=261227211952';
+import { SKY } from './world.js?v=261227211952';
 
 const KEYS = [   // hour, sky top, horizon, fog, hemisphere sky, hemi ground, hemi k, sun colour, sun k, exposure, night
   [0, '#0b1630', '#1c2a4a', '#1e2b48', '#5d78b8', '#2a2a36', 1.1, '#a9c0ff', 1.0, 1.2, 1],
@@ -51,13 +52,13 @@ export function buildDayNight({ scene, renderer, hemi, sun }) {
     while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++;
     const A = KEYS[i], B = KEYS[i + 1], t = Math.min(1, Math.max(0, (h - A[0]) / (B[0] - A[0] || 1)));
     const top = mix(A[1], B[1], t), hor = mix(A[2], B[2], t);
-    if (SKY.paint) SKY.paint(top, hor, 1 - (A[10] + (B[10] - A[10]) * t) * 0.8);
+    if (SKY.paint) SKY.paint(top, hor, 1 - (A[10] + (B[10] - A[10]) * t) * 0.8, mix(A[3], B[3], t), mix(A[7], B[7], t), A[10] + (B[10] - A[10]) * t);
     scene.fog.color.set(mix(A[3], B[3], t));
     hemi.color.set(mix(A[4], B[4], t)); hemi.groundColor.set(mix(A[5], B[5], t)); hemi.intensity = A[6] + (B[6] - A[6]) * t;
     sun.color.set(mix(A[7], B[7], t)); sun.intensity = A[8] + (B[8] - A[8]) * t;
     renderer.toneMappingExposure = A[9] + (B[9] - A[9]) * t;
     const k = A[10] + (B[10] - A[10]) * t;
-    NIGHT.set(k);
+    NIGHT.set(k); LEAF.light.value = 1 - k * 0.8;
     // windows of the Blender-made buildings: their glass materials (named by colour: dark blue-grey) glow too
     if (!glassMats || glassAge++ > 20) { glassAge = 0; glassMats = new Set(); scene.traverse((o) => { if (o.isMesh && isGlass(o.material)) glassMats.add(o.material); }); }
     for (const m of glassMats) { m.emissive.set('#ffc46e'); m.emissiveIntensity = k * 0.85; }
