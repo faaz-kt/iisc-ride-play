@@ -2,8 +2,8 @@
 // button cycles Live -> Day -> Sunset -> Night. ?time=21 in the address sets a fixed hour.
 // At night: dark blue sky, moonlight, the street lamps glow with pools of light, windows light up.
 import * as THREE from 'three';
-import { NIGHT } from './buildings.js?v=261227195848';
-import { SKY } from './world.js?v=261227195848';
+import { NIGHT } from './buildings.js?v=261227201000';
+import { SKY } from './world.js?v=261227201000';
 
 const KEYS = [   // hour, sky top, horizon, fog, hemisphere sky, hemi ground, hemi k, sun colour, sun k, exposure, night
   [0, '#0b1630', '#1c2a4a', '#1e2b48', '#5d78b8', '#2a2a36', 1.1, '#a9c0ff', 1.0, 1.2, 1],
