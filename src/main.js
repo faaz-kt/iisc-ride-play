@@ -1,19 +1,20 @@
 // IISc Ride: entry point. Sets up the renderer, camera, light, world and cycle, then runs the game loop.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=261227201000';
-import { buildKnockables } from './knock.js?v=261227201000';
-import { buildFx } from './fx.js?v=261227201000';
-import { NIGHT } from './buildings.js?v=261227201000';
-import { Cycle } from './cycle.js?v=261227201000';
-import { input, readInput, setupTouch, isTouch } from './controls.js?v=261227201000';
-import { g, roads, buildings, BOUNDS } from './data.js?v=261227201000';
-import { centroid } from './kit.js?v=261227201000';
-import { buildMinimap } from './minimap.js?v=261227201000';
-import { buildTraffic } from './traffic.js?v=261227201000';
-import { buildLife } from './life.js?v=261227201000';
-import { buildDayNight } from './daynight.js?v=261227201000';
-import { buildSound } from './sound.js?v=261227201000';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261227201000';
+import { buildWorld } from './world.js?v=261227211800';
+import { buildKnockables } from './knock.js?v=261227211800';
+import { buildFx } from './fx.js?v=261227211800';
+import { NIGHT } from './buildings.js?v=261227211800';
+import { Cycle } from './cycle.js?v=261227211800';
+import { Bird } from './bird.js?v=261227211800';
+import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=261227211800';
+import { g, roads, buildings, BOUNDS } from './data.js?v=261227211800';
+import { centroid } from './kit.js?v=261227211800';
+import { buildMinimap } from './minimap.js?v=261227211800';
+import { buildTraffic } from './traffic.js?v=261227211800';
+import { buildLife } from './life.js?v=261227211800';
+import { buildDayNight } from './daynight.js?v=261227211800';
+import { buildSound } from './sound.js?v=261227211800';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261227211800';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -82,35 +83,115 @@ let camYawTarget = camYaw;
 let introT = 1;
 let zoom = 0.62;   // a bit closer than before, so the toy cycle reads well (wheel or pinch to zoom)
 const camTarget = new THREE.Vector3(START.x, 0, START.z);
-const zoomLimits = () => (exploring ? [0.5, 4] : [0.42, 1.8]);
+const zoomLimits = () => (exploring ? [0.5, 4] : view === 'toy' ? [0.2, 1.8] : [0.3, 1.6]);
 function setZoom(z) { const [a, b] = zoomLimits(); zoom = THREE.MathUtils.clamp(z, a, b); }
 addEventListener('wheel', (e) => { setZoom(zoom * (e.deltaY > 0 ? 1.08 : 0.92)); }, { passive: true });
 addEventListener('keydown', (e) => {
-  if (e.code === 'KeyQ') camYawTarget += Math.PI / 4;
-  if (e.code === 'KeyE') camYawTarget -= Math.PI / 4;
+  if (e.code === 'KeyQ') { camYawTarget += Math.PI / 4; if (lowView()) { camYaw = camYawTarget; lookIdle = 0; } }
+  if (e.code === 'KeyE') { camYawTarget -= Math.PI / 4; if (lowView()) { camYaw = camYawTarget; lookIdle = 0; } }
   if (e.code === 'KeyB') ringBell();
+  if (e.repeat) return;
+  if (e.code === 'KeyV') nextView();
+  if (e.code === 'KeyF') setView(view === 'bird' ? lastRide : 'bird');
 });
 
-const _look = new THREE.Vector3();
+// ---- views. Toy: the diorama from above (the default). Follow: right behind the cycle. Eyes: from the rider's
+// head. Kite: you leave the cycle and fly over the campus as a bird. V or the View button changes it, F flies.
+// In every one of them, dragging on the right side of the screen (or with the right mouse button) looks around.
+const TOY_PITCH = 0.855;
+const VIEWS = {
+  toy: { name: 'Toy view', pitch: TOY_PITCH, lo: 0.1, hi: 1.5 },
+  follow: { name: 'Behind the cycle', pitch: 0.3, lo: 0.04, hi: 1.3 },
+  eyes: { name: "Rider's eyes", pitch: 0.14, lo: -0.6, hi: 0.9 },
+  bird: { name: 'Flying as a brahminy kite', pitch: 0.34, lo: -0.15, hi: 1.35 },
+};
+let view = 'toy', camPitch = TOY_PITCH, lookIdle = 9, lastRide = 'toy';
+const bird = new Bird(scene);
+const flying = () => view === 'bird' && !exploring;
+const lowView = () => view !== 'toy' && !exploring;
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// the spot everything is centred on: the cycle, the kite, or where the map view is looking
+const focus = () => (exploring ? [flyPoint.x, flyPoint.z] : flying() ? [bird.pos.x, bird.pos.z] : [cycle.pos.x, cycle.pos.y]);
+function setView(v, say = true) {
+  if (v === view) return;
+  start();
+  if (exploring) setExplore(false);
+  if (touring && v === 'bird') setTour(false);
+  const was = view;
+  if (v === 'bird') { lastRide = was; bird.enter(cycle.pos.x, cycle.pos.y, cycle.h); }
+  else if (was === 'bird') { const [x, z, h] = nearestRoadSpot(bird.pos.x, bird.pos.z); cycle.reset(x, z, h); bird.leave(); camTarget.set(x, 1, z); }
+  view = v; lookIdle = 9; camPitch = VIEWS[v].pitch;
+  if (v === 'toy') camYawTarget = camYaw = Math.round(camYaw / (Math.PI / 4)) * (Math.PI / 4);
+  else camYaw = camYawTarget = (v === 'bird' ? bird.h : cycle.h) + Math.PI;
+  input.car = v === 'follow' || v === 'eyes';
+  camera.near = v === 'eyes' ? 0.12 : v === 'toy' ? 0.5 : 0.25; camera.fov = v === 'eyes' ? 62 : v === 'toy' ? 42 : 52; camera.updateProjectionMatrix();
+  document.body.classList.toggle('flying', v === 'bird');
+  flyBtn.textContent = v === 'bird' ? '🚲 Land' : '🦅 Fly';
+  document.getElementById('bell').textContent = v === 'bird' ? '🔊' : '🔔';
+  if (say) showToast(VIEWS[v].name);
+}
+const nextView = () => setView(view === 'bird' ? lastRide : { toy: 'follow', follow: 'eyes', eyes: 'toy' }[view]);
+
+const _look = new THREE.Vector3(), _aim = new THREE.Vector3();
+let camDist = 0;
 function placeCamera(dt) {
-  camYaw += (camYawTarget - camYaw) * Math.min(1, dt * 4);
-  const f = cycle.forward;
-  const look = exploring ? new THREE.Vector3(flyPoint.x, 0.8, flyPoint.z)
-    : new THREE.Vector3(cycle.pos.x + f.x * cycle.v * 0.35, 0.8, cycle.pos.y + f.y * cycle.v * 0.35);
-  camTarget.lerp(look, Math.min(1, dt * (exploring ? 8 : 4)));
-  const far = Math.max(1, zoom);
-  scene.fog.near = 110 * far; scene.fog.far = 270 * far;
-  const sb = SB * Math.max(1, zoom * 0.85);
-  if (sun.shadow.camera.right !== sb) { Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, far: 240 + sb }); sun.shadow.camera.updateProjectionMatrix(); }
-  const portrait = camera.aspect < 1 ? 1.35 : 1;
+  const V = exploring ? VIEWS.toy : VIEWS[view];
+  // looking around by dragging
+  lookIdle = look.active ? 0 : lookIdle + dt;
+  if (look.dx || look.dy || look.zoom !== 1) {
+    const k = Math.min(0.009, 3.2 / Math.min(innerWidth, 900));
+    camYaw -= look.dx * k; camYawTarget = camYaw; camPitch += look.dy * k * 0.8;
+    if (look.zoom !== 1) setZoom(zoom * look.zoom);
+    look.dx = look.dy = 0; look.zoom = 1;
+  }
+  camPitch = THREE.MathUtils.clamp(camPitch, V.lo, V.hi);
+  if (lowView()) {
+    // the camera swings back behind the cycle (or kite) a moment after you stop looking around
+    const speed = flying() ? 9 : Math.abs(cycle.v);
+    const ease = THREE.MathUtils.clamp((lookIdle - 1.1) * 1.2, 0, 1) * Math.min(1, speed / 1.5);
+    const behind = (flying() ? bird.h : cycle.h) + Math.PI;
+    camYaw += wrap(behind - camYaw) * Math.min(1, dt * (view === 'eyes' ? 9 : 3.4) * ease);
+    camPitch += (V.pitch - camPitch) * Math.min(1, dt * 1.6 * ease);
+    camYawTarget = camYaw;
+  } else camYaw += (camYawTarget - camYaw) * Math.min(1, dt * 4);
+
+  const f = cycle.forward, zk = zoom / 0.62;
+  let D;
+  if (exploring) { _aim.set(flyPoint.x, 0.8, flyPoint.z); D = 41.1 * zoom; }
+  else if (view === 'toy') { _aim.set(cycle.pos.x + f.x * cycle.v * 0.35, 0.8, cycle.pos.y + f.y * cycle.v * 0.35); D = 41.1 * zoom; }
+  else if (view === 'follow') { _aim.set(cycle.pos.x + f.x * 0.6, 1.25 + cycle.hop, cycle.pos.y + f.y * 0.6); D = 6.2 * zk; }
+  else if (view === 'eyes') { _aim.set(cycle.pos.x + f.x * 0.2, 1.47 + cycle.body.position.y, cycle.pos.y + f.y * 0.2); D = 0; }
+  else { _aim.set(bird.pos.x, bird.pos.y + 0.5, bird.pos.z); D = 7.5 * zk; }
+  const stiff = exploring ? 8 : view === 'toy' ? 4 : view === 'follow' ? 14 : 60;
+  camTarget.lerp(_aim, Math.min(1, dt * stiff));
+
+  const portrait = camera.aspect < 1 ? (lowView() ? 1.2 : 1.35) : 1;
   if (introT < 1) introT = Math.min(1, introT + dt / 2.2);
   const swoop = 1 + 2.4 * Math.pow(1 - introT, 3);
-  const D = 27 * zoom * portrait * swoop, H = 31 * zoom * portrait * swoop * swoop;
-  camera.position.set(camTarget.x + Math.sin(camYaw) * D, camTarget.y + H, camTarget.z + Math.cos(camYaw) * D);
-  _look.set(camTarget.x - Math.sin(camYaw) * 5, camTarget.y, camTarget.z - Math.cos(camYaw) * 5);
-  camera.lookAt(_look);
-  sun.position.copy(camTarget).add(SUN_OFFSET);
-  sun.target.position.copy(camTarget);
+  D *= portrait * swoop; camDist = D;
+  const pitch = Math.min(1.52, camPitch + (swoop - 1) * 0.1), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const sx = Math.sin(camYaw), sz = Math.cos(camYaw);
+  if (view === 'eyes' && !exploring) {
+    camera.position.copy(camTarget);
+    _look.set(camTarget.x - sx * cp, camTarget.y - sp, camTarget.z - sz * cp);
+    camera.up.set(0, 1, 0); camera.lookAt(_look); camera.rotateZ(-cycle.lean * 0.5);
+  } else {
+    camera.position.set(camTarget.x + sx * cp * D, Math.max(0.35, camTarget.y + sp * D), camTarget.z + sz * cp * D);
+    // looks a little ahead of the cycle, so there is more to see in front than behind
+    const ahead = lowView() ? 1.2 : 5 * Math.min(1, D / 25);
+    _look.set(camTarget.x - sx * ahead, camTarget.y, camTarget.z - sz * ahead);
+    camera.lookAt(_look);
+    if (flying()) camera.rotateZ(bird.bank * 0.1);
+  }
+  const far = Math.max(1, exploring || view === 'toy' ? zoom : 1);
+  const high = flying() ? 1 + bird.pos.y / 45 : 1;
+  scene.fog.near = (lowView() ? 60 : 110) * far * high; scene.fog.far = 270 * far * high;
+  const sb = (exploring || view === 'toy' ? SB * Math.max(1, zoom * 0.85) : flying() ? 60 : 42);
+  if (sun.shadow.camera.right !== sb) { Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, far: 240 + sb }); sun.shadow.camera.updateProjectionMatrix(); }
+  // in the low views the shadows are kept in front of the camera, where you are looking
+  const push = lowView() ? 18 : 0;
+  sun.target.position.set(camTarget.x - sx * push, 0, camTarget.z - sz * push);
+  sun.position.copy(sun.target.position).add(SUN_OFFSET);
 }
 
 // ---- see-through buildings: anything between the camera and the cycle fades out ----
@@ -123,11 +204,11 @@ function fadedOf(m) {
 }
 function topPiece(obj) { while (obj.parent && obj.parent !== world.buildingsGroup) obj = obj.parent; return obj; }
 function updateOcclusion() {
-  const target = exploring ? new THREE.Vector3(flyPoint.x, 1.2, flyPoint.z) : new THREE.Vector3(cycle.pos.x, 1.2, cycle.pos.y);
+  const [tx, tz] = focus(), target = new THREE.Vector3(tx, flying() ? bird.pos.y : 1.2, tz);
   const dir = target.clone().sub(camera.position);
   const dist = dir.length();
   ray.set(camera.position, dir.normalize()); ray.far = dist - 1;
-  const hits = exploring ? [] : ray.intersectObject(world.buildingsGroup, true); // nothing to see through when hovering
+  const hits = exploring || view === 'eyes' ? [] : ray.intersectObject(world.buildingsGroup, true); // nothing to see through when hovering
   const now = new Set(hits.map((h) => topPiece(h.object)));
   for (const piece of faded) if (!now.has(piece)) piece.traverse((o) => { if (o.isMesh && o.userData.orig) { o.material = o.userData.orig; delete o.userData.orig; } });
   for (const piece of now) if (!faded.has(piece)) piece.traverse((o) => {
@@ -188,6 +269,7 @@ resize();
 // ---- bicycle bell: made with the Web Audio API, no sound file needed ----
 let audio = null;
 function ringBell() {
+  if (flying()) { bird.call(); return; }
   try {
     audio = audioCtx(); if (!audio) return;
     const t = audio.currentTime;
@@ -209,12 +291,18 @@ document.getElementById('bell').addEventListener('click', ringBell);
 
 // ---- touch buttons + start screen ----
 setupTouch();
-if (isTouch) {
-  const view = document.createElement('button');
-  view.id = 'view'; view.textContent = '↻'; view.setAttribute('aria-label', 'Turn the view');
-  view.addEventListener('click', () => { camYawTarget += Math.PI / 2; });
-  document.body.appendChild(view);
-}
+const viewBtn = document.createElement('button');
+viewBtn.id = 'view'; viewBtn.textContent = '🎥'; viewBtn.setAttribute('aria-label', 'Change the view'); viewBtn.title = 'Change the view (V)';
+viewBtn.addEventListener('click', nextView);
+const flyBtn = document.createElement('button');
+flyBtn.id = 'fly'; flyBtn.textContent = '🦅 Fly'; flyBtn.setAttribute('aria-label', 'Fly over the campus as a bird'); flyBtn.title = 'Fly (F)';
+flyBtn.addEventListener('click', () => setView(view === 'bird' ? lastRide : 'bird'));
+// phones: the less used buttons live behind one, so the right side is free for looking around
+const moreBtn = document.createElement('button');
+moreBtn.id = 'more'; moreBtn.textContent = '⋯'; moreBtn.setAttribute('aria-label', 'More buttons');
+moreBtn.addEventListener('click', () => document.body.classList.toggle('moreopen'));
+document.body.append(viewBtn, flyBtn, moreBtn);
+function showToast(text, t = 1.6) { toast.textContent = text; toast.classList.add('on'); toastT = t; }
 
 let started = false;
 const intro = document.getElementById('intro');
@@ -256,7 +344,7 @@ addEventListener('keydown', (e) => {
   if (e.code !== 'KeyJ' || !started) return;
   jumpI = (jumpI + 1) % JUMPS.length;
   const [x, z, h] = JUMPS[jumpI];
-  if (exploring) flyPoint.set(x, 0, z); else cycle.reset(x, z, h);
+  if (exploring) flyPoint.set(x, 0, z); else if (flying()) { bird.pos.x = x; bird.pos.z = z; } else cycle.reset(x, z, h);
 });
 
 // ---- Explore mode: hover over the map without the cycle ----
@@ -287,6 +375,8 @@ function setExplore(on) {
   start();
   if (on) {
     if (touring) setTour(false);
+    if (view !== 'toy') setView('toy', false);
+    camPitch = Math.max(camPitch, TOY_PITCH);
     flyPoint.set(cycle.pos.x, 0, cycle.pos.y);
     setZoom(Math.max(zoom, 1.4));
   } else {
@@ -305,10 +395,11 @@ modeBtn.addEventListener('click', () => setExplore(!exploring));
 // ---- mini-map in the corner; tap it (or N) for the full map, then tap a place to ride or hover there ----
 await step('Drawing the map...', 0.84);
 const minimap = buildMinimap(
-  () => ({ x: exploring ? flyPoint.x : cycle.pos.x, z: exploring ? flyPoint.z : cycle.pos.y, yaw: camYaw, heading: cycle.h, exploring }),
+  () => { const [x, z] = focus(); return { x, z, yaw: camYaw, heading: flying() ? bird.h : cycle.h, exploring }; },
   (x, z, how) => {
     start();
     if (touring) setTour(false);
+    if (how !== 'hover' && flying()) { bird.pos.x = x; bird.pos.z = z; return; }
     if (how === 'hover') { setExplore(true); flyPoint.set(x, 0, z); }
     else if (exploring) { flyPoint.set(x, 0, z); setExplore(false); }
     else { const [rx, rz, h] = nearestRoadSpot(x, z); cycle.reset(rx, rz, h); }
@@ -330,7 +421,7 @@ pad.querySelectorAll('button').forEach((b) => {
 const pointers = new Map();
 let pinch = null;
 canvas.addEventListener('pointerdown', (e) => {
-  if (!exploring) return;
+  if (!exploring || e.button === 2) return;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas.setPointerCapture(e.pointerId);
   pinch = null;
@@ -356,8 +447,9 @@ canvas.addEventListener('pointermove', (e) => {
       setZoom(zoom * (pinch.d / d));
       let da = ang - pinch.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
       camYaw += da; camYawTarget = camYaw;
+      camPitch -= ((a.y + b.y) / 2 - pinch.my) * 0.005;   // both fingers up or down: tilt the view
     }
-    pinch = { d, ang };
+    pinch = { d, ang, my: (a.y + b.y) / 2 };
   }
 });
 const lift = (e) => { pointers.delete(e.pointerId); pinch = null; };
@@ -572,15 +664,16 @@ function frameInner() {
   const dt = Math.min(clock.getDelta(), 1 / 20);
   const time = clock.elapsedTime;
   const inp = readInput();
-  if (inp.resetPressed) { inp.resetPressed = false; cycle.reset(START.x, START.z, START.h); }
+  if (inp.resetPressed) { inp.resetPressed = false; if (flying()) setView(lastRide); cycle.reset(START.x, START.z, START.h); }
   if (touring && started) autopilot(inp, dt);
   if (exploring) { moveExplore(dt, inp); cycle.sync(); }
   // on the self-riding tour the cycle slips past tree trunks instead of bumping into them
+  else if (started && flying()) { bird.update(dt, inp); cycle.sync(); }
   else if (started) cycle.update(dt, inp, touring ? tourColliders : world.colliders, camYaw);
   else cycle.sync();
-  if (started) knock.update(dt, cycle);
+  if (started && !flying()) knock.update(dt, cycle);
   // dust from the back wheel when braking hard or skidding round a sharp turn
-  if (started && !exploring) {
+  if (started && !exploring && !flying()) {
     dustT -= dt;
     const skid = Math.abs(cycle.v) > 5 && (inp.brake || Math.abs(cycle.turn) > 1.6);
     if (skid && dustT <= 0) { dustT = 0.06; const f = cycle.forward; effects.puff(cycle.pos.x - f.x * 0.45, 0.1, cycle.pos.y - f.y * 0.45, 1, 0.4); }
@@ -589,11 +682,14 @@ function frameInner() {
   placeCamera(dt);
   minimap.update(dt);
   updateDayNight(dt); cycle.setDaylight(1 - NIGHT.k);
-  updateSound(dt, exploring ? 0 : cycle.v, time);
+  updateSound(dt, exploring ? 0 : flying() ? bird.v * 0.4 : cycle.v, time);
   if (toastT > 0 && (toastT -= dt) <= 0) toast.classList.remove('on');
-  { const lx = exploring ? flyPoint.x : cycle.pos.x, lz = exploring ? flyPoint.z : cycle.pos.y; const spread = exploring ? Math.max(1, zoom / 0.9) : 1; updateLife(dt, time, lx, lz, exploring, spread); updateTraffic(started ? dt : 0, lx, lz, exploring, spread); }   // people, dogs and vehicles only in explore mode (the map view)
-  const fx = exploring ? flyPoint.x : cycle.pos.x, fz = exploring ? flyPoint.z : cycle.pos.y;
-  showNear(world.update(dt, time, fx, fz, camera.position, exploring ? Math.max(1, zoom * 0.8) : 1));
+  const [fx, fz] = focus(), out = exploring || flying();
+  // people, dogs and vehicles: only when you are not on the road yourself (map view and flying)
+  { const spread = exploring ? Math.max(1, zoom / 0.9) : flying() ? 1.5 : 1; updateLife(dt, time, fx, fz, out, spread); updateTraffic(started ? dt : 0, fx, fz, out, spread); }
+  // how far things are drawn in full detail: further when the camera is low and sees the horizon
+  const horizon = exploring ? 0 : view === 'toy' ? THREE.MathUtils.clamp((0.6 - camPitch) / 0.35, 0, 1) : 1;
+  showNear(world.update(dt, time, fx, fz, camera.position, exploring ? Math.max(1, zoom * 0.8) : 1, { horizon, eyeY: flying() ? bird.pos.y : 1, touch: isTouch }));
   updateOcclusion();
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   if (snapWanted) { snapWanted = false; saveSnap(); }
@@ -609,4 +705,4 @@ startBtn.disabled = false;
 window.__iiscRideReady = true;
 
 // handy for debugging in the browser console
-window.__iiscRide = { THREE, scene, camera, cycle, world, input, renderer, knock, ao: () => !!composer };
+window.__iiscRide = { THREE, scene, camera, cycle, world, input, renderer, knock, ao: () => !!composer, bird, setView, cam: () => ({ view, yaw: +camYaw.toFixed(2), pitch: +camPitch.toFixed(2), zoom: +zoom.toFixed(2), v: +cycle.v.toFixed(1), h: +cycle.h.toFixed(2) }) };

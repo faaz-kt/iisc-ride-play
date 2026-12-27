@@ -63,8 +63,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sky); 
   background: #ffd23f; font-size: 24px; box-shadow: 0 4px 0 #c9a21f; cursor: pointer; }
 #bell:active { transform: translateY(3px); box-shadow: 0 1px 0 #c9a21f; }
 .touch #bell { top: auto; right: 34px; bottom: 214px; width: 54px; height: 54px; }
-#view { position: fixed; right: 96px; bottom: 150px; width: 54px; height: 54px; border-radius: 50%; z-index: 7; border: 0;
-  background: var(--card); color: var(--ink); font: 800 24px var(--font); box-shadow: 0 4px 0 rgba(35,50,61,.2); }
+#view { position: fixed; right: 240px; top: 70px; width: 42px; height: 38px; border-radius: 19px; z-index: 7; border: 0; cursor: pointer;
+  background: var(--card); color: var(--ink); font-size: 18px; box-shadow: 0 3px 0 rgba(35,50,61,.2); }
+#fly { position: fixed; right: 206px; top: 16px; height: 46px; padding: 0 16px; border-radius: 23px; z-index: 7; border: 0; cursor: pointer;
+  background: var(--accent); color: #fff; font: 700 17px var(--font); box-shadow: 0 4px 0 #b9521f; }
+#fly:active { transform: translateY(3px); box-shadow: 0 1px 0 #b9521f; }
+#more { display: none; }
+.looking #scene { cursor: grabbing; }
 
 /* explore mode */
 #mode { position: fixed; right: 78px; top: 16px; height: 46px; padding: 0 16px; border-radius: 23px; z-index: 7; border: 0;
@@ -141,6 +146,24 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sky); 
 .photo #photo-exit { display: block; position: fixed; right: 16px; top: 14px; width: 44px; height: 44px; border-radius: 50%; border: 0; z-index: 9;
   background: rgba(255,255,255,.85); font: 800 22px "Baloo 2", sans-serif; cursor: pointer; }
 .photo #hud, .photo #minimap, .photo #bell, .photo #mode, .photo #daynight, .photo #sound, .photo #photo, .photo #credit,
-.photo #brake, .photo #reset, .photo #view, .photo #toast { visibility: hidden !important; }
+.photo #brake, .photo #reset, .photo #view, .photo #fly, .photo #more, .photo #toast { visibility: hidden !important; }
 .photo #joystick { opacity: .35; }
 body.flash::after { content: ''; position: fixed; inset: 0; background: #fff; z-index: 20; pointer-events: none; }
+
+/* phones: the left half steers, the right half looks around, so the right side is kept clear.
+   Bottom right: brake, view, bell. Top right: Fly, Explore and a "more" button for the rest. */
+.touch #brake { right: 22px; bottom: 26px; width: 84px; height: 84px; font-size: 15px; }
+.touch #view { right: 118px; bottom: 26px; top: auto; width: 54px; height: 54px; border-radius: 50%; font-size: 22px; }
+.touch #bell { right: 36px; bottom: 124px; top: auto; }
+.touch #more { display: block; position: fixed; right: 12px; top: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; z-index: 7;
+  background: var(--card); color: var(--ink); font: 800 22px/1 var(--font); box-shadow: 0 4px 0 rgba(35,50,61,.2); }
+.touch #mode, .touch.exploring #mode { right: 64px; top: 12px; bottom: auto; height: 44px; padding: 0 13px; font-size: 15px; }
+.touch #fly { right: 180px; top: 12px; height: 44px; padding: 0 13px; font-size: 15px; }
+.touch #daynight, .touch #sound, .touch #photo, .touch #reset { bottom: auto; top: 66px; height: 42px; display: none; }
+.touch.moreopen #daynight, .touch.moreopen #sound, .touch.moreopen #photo, .touch.moreopen #reset { display: block; }
+.touch #sound { right: 12px; width: 44px; } .touch #photo { right: 64px; width: 44px; } .touch #reset { right: 116px; width: 44px; border-radius: 21px; font-size: 20px; }
+.touch #daynight { right: 168px; }
+.touch #hud-title { display: none; }
+.exploring #fly { display: none; }
+@media (max-width: 560px) { .touch #minimap { width: 118px; height: 118px; } .touch #hud { left: 12px; top: 138px; } .touch #fly { right: 12px; top: 64px; }
+  .touch.moreopen #daynight, .touch.moreopen #sound, .touch.moreopen #photo, .touch.moreopen #reset { top: 116px; } }

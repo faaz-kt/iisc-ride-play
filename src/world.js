@@ -3,12 +3,12 @@
 // Everything is in GAME UNITS (1 unit = 2 real metres); src/data.js already holds them that way.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildings, roads, lawns, trees, treeSpecies, groundTex, BOUNDS } from './data.js?v=261227201000';
-import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=261227201000';
-import { buildBuildings } from './buildings.js?v=261227201000';
-import { buildProps } from './props.js?v=261227201000';
-import { buildLabels } from './labels.js?v=261227201000';
-import { loadModel, modelParts } from './models.js?v=261227201000';
+import { buildings, roads, lawns, trees, treeSpecies, groundTex, BOUNDS } from './data.js?v=261227211800';
+import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=261227211800';
+import { buildBuildings } from './buildings.js?v=261227211800';
+import { buildProps } from './props.js?v=261227211800';
+import { buildLabels } from './labels.js?v=261227211800';
+import { loadModel, modelParts } from './models.js?v=261227211800';
 
 export const COLORS = {
   grass: '#98c662', grassEdge: '#8bba57', lawn: '#a9d372', dirt: '#c9a777', play: '#e6c995', clay: '#e2b45a',
@@ -301,13 +301,13 @@ function buildTrees(root) {
   root.add(far);
 
   const seg = new THREE.Vector3(), rel = new THREE.Vector3();
-  function update(cam, px, pz, dt) {
+  function update(cam, px, pz, dt, eye) {
     if (!ready || !cam) return;
-    const R = Math.min(420, 32 + 2.3 * Math.max(10, cam.y));
+    const R = Math.min(420, Math.max(32 + 2.3 * Math.max(10, cam.y), eye.horizon * (eye.touch ? 70 : 110)));
     if (!packed || Math.hypot(px - packed.cx, pz - packed.cz) > 7 || Math.abs(R - packed.R) > packed.R * 0.12) pack(px, pz, R * 1.1);
     // ducking: trees between the camera and the cycle shrink out of the way, and grow back after
-    seg.set(px - cam.x, 1 - cam.y, pz - cam.z);
-    const L2 = seg.lengthSq();
+    seg.set(px - cam.x, eye.eyeY - cam.y, pz - cam.z);
+    const L2 = seg.lengthSq() || 1, near = cam.y < 9 ? -1 : 0.2;   // a low camera also clears the crown it is inside
     for (const grp of Object.values(groups)) {
       const cy = grp.crownTop * 0.7;
       for (const i of grp.list) {
@@ -317,7 +317,7 @@ function buildTrees(root) {
         rel.set(t.x - cam.x, cy * t.sy - cam.y, t.z - cam.z);
         const u = Math.max(0, Math.min(1, rel.dot(seg) / L2));
         const d = rel.addScaledVector(seg, -u).length();
-        const want = d < grp.crownR * t.sx * 1.05 && u > 0.2 ? 0.22 : 1;
+        const want = d < grp.crownR * t.sx * (near < 0 ? 0.8 : 1.05) && u > near ? 0.22 : 1;
         if (Math.abs(want - t.k) < 0.01) continue;
         t.k += (want - t.k) * Math.min(1, dt * 6);
         if (Math.abs(want - t.k) < 0.01) t.k = want;
@@ -435,6 +435,13 @@ export function buildWorld(scene) {
     colliders,
     buildingsGroup: b.group,
     // returns the name of the building the cycle is next to (or null)
-    update(dt, time, px, pz, cam, labelRange = 1) { WIND.value = time; updatePetals(dt, time); updateSky(dt, cam ? cam.y : 0); b.update(dt, time); b.setNear(px, pz, labelRange); props.update(px, pz, labelRange); if (cam) updateTrees(cam, px, pz, dt); return updateLabels(px, pz, labelRange); },
+    // eye: { horizon: 0..1 how much of the horizon shows, eyeY: height of what the camera follows, touch }
+    update(dt, time, px, pz, cam, labelRange = 1, eye = { horizon: 0, eyeY: 1 }) {
+      WIND.value = time; updatePetals(dt, time); updateSky(dt, cam ? cam.y : 0); b.update(dt, time);
+      const reach = Math.max(labelRange, 1 + eye.horizon * (eye.touch ? 0.35 : 0.9));
+      b.setNear(px, pz, reach); props.update(px, pz, labelRange);
+      if (cam) updateTrees(cam, px, pz, dt, eye);
+      return updateLabels(px, pz, labelRange, 1 - 0.62 * eye.horizon);
+    },
   };
 }

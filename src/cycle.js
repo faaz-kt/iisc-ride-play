@@ -3,10 +3,10 @@
 // Heading h: forward direction is (sin h, cos h) in (x, z). h growing = turning left.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat } from './kit.js?v=261227201000';
-import { pointInPoly, nearestOnPoly, clamp, wrapAngle } from './util.js?v=261227201000';
-import { BOUNDARY } from './data.js?v=261227201000';
-import { loadModel, findNode } from './models.js?v=261227201000';
+import { mat } from './kit.js?v=261227211800';
+import { pointInPoly, nearestOnPoly, clamp, wrapAngle } from './util.js?v=261227211800';
+import { BOUNDARY } from './data.js?v=261227211800';
+import { loadModel, findNode } from './models.js?v=261227211800';
 
 
 // ---- riding feel (tweak these!) ----
@@ -176,8 +176,15 @@ export class Cycle {
     // pushed further = faster. Each new press picks its mode from where it first points: towards the
     // back of the cycle = reverse (it backs up that way, steering its tail), anywhere else = ride that way.
     // The mode holds until the stick is let go, so a forward press swung round makes a U-turn.
+    // In the follow and rider's-eyes views the camera turns with the cycle, so there the stick works like a
+    // car's instead: up = pedal, down = back up, sideways = steer.
     let stickTurn = false;
     if (!inp.stickActive) this.stickMode = null;
+    else if (inp.car) {
+      const mag = Math.min(1, Math.hypot(inp.stickX, inp.stickY));
+      steer = clamp(-inp.stickX * 1.1, -1, 1);
+      throttle = inp.stickY > 0.6 * mag ? -inp.stickY : Math.max(0.45 * mag, -inp.stickY);
+    }
     else {
       const mag = Math.min(1, Math.hypot(inp.stickX, inp.stickY));
       const c = Math.cos(camYaw), s = Math.sin(camYaw);

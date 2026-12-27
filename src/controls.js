@@ -14,7 +14,10 @@ export const input = {
   brake: false,
   resetPressed: false,
   anyKey: false,
+  car: false,      // follow / rider's-eyes views: the stick works like a car's (up = go, down = back, sideways = steer)
 };
+// dragging to look around: main.js reads these every frame and clears them
+export const look = { dx: 0, dy: 0, zoom: 1, active: false };
 
 export const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 
@@ -34,6 +37,29 @@ export function setupTouch() {
   const canvas = document.getElementById('scene');
   const R = 56;
   let id = null, cx = 0, cy = 0;
+  // Two halves, like a phone game: the left side of the screen is the stick, the right side turns the camera.
+  // Same with a mouse, and the right mouse button turns the camera anywhere. Two fingers on the right side zoom.
+  const lookers = new Map();
+  let pinchD = 0;
+  const isLook = (e) => (e.pointerType === 'mouse' && e.button === 2) || (e.button === 0 && e.clientX > innerWidth / 2);
+  const lookStart = (e) => {
+    const cl = document.body.classList;
+    if (cl.contains('mapopen') || !isLook(e) || (cl.contains('exploring') && e.button !== 2)) return false;
+    lookers.set(e.pointerId, [e.clientX, e.clientY]); pinchD = 0; look.active = true; cl.add('looking');
+    return true;
+  };
+  const lookMove = (e) => {
+    const p = lookers.get(e.pointerId); if (!p) return;
+    if (lookers.size === 1) { look.dx += e.clientX - p[0]; look.dy += e.clientY - p[1]; }
+    p[0] = e.clientX; p[1] = e.clientY;
+    if (lookers.size === 2) {
+      const [a, b] = [...lookers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinchD && d > 10) look.zoom *= pinchD / d;
+      pinchD = d;
+    }
+  };
+  const lookEnd = (e) => { if (!lookers.delete(e.pointerId)) return; pinchD = 0; look.active = lookers.size > 0; if (!look.active) document.body.classList.remove('looking'); };
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   const move = (e) => {
     let dx = e.clientX - cx, dy = e.clientY - cy;
     const len = Math.hypot(dx, dy);
@@ -62,10 +88,10 @@ export function setupTouch() {
     joy.classList.remove('floating'); joy.style.left = joy.style.top = joy.style.bottom = '';
     if (!isTouch) joy.classList.add('hidden');
   };
-  canvas.addEventListener('pointerdown', (e) => { if (start(e)) { canvas.setPointerCapture(e.pointerId); e.preventDefault(); } });
-  canvas.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
-  canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('pointerdown', (e) => { if (lookStart(e) || start(e)) { canvas.setPointerCapture(e.pointerId); e.preventDefault(); } });
+  canvas.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); else lookMove(e); });
+  canvas.addEventListener('pointerup', (e) => { end(e); lookEnd(e); });
+  canvas.addEventListener('pointercancel', (e) => { end(e); lookEnd(e); });
   if (!isTouch) return;
 
   document.body.classList.add('touch');
