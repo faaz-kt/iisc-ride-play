@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>IISc Ride</title>
+  <meta name="claude:search" content="A 3D toy model of a university campus that you ride around on a bicycle, in the style of Bruno Simon's portfolio site. Steer with arrow keys or a touch joystick, knock over cones and letters, and ride up to buildings to read their names. Includes a minimap, day and night, and an explore mode with people and shuttles." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=261216204453" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./lib/three/three.module.js",
+        "three/addons/": "./lib/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <!-- start screen -->
+  <div id="intro">
+    <div class="intro-card">
+      <h1>IISc Ride</h1>
+      <p>Cycle around the IISc campus. Ride up to any building to see its name.</p>
+      <div id="load"><div id="load-fill"><span class="wheel"></span></div></div>
+      <p id="intro-status" class="muted">Loading the campus...</p>
+      <button id="start" disabled>Start riding</button>
+      <p class="keys keys-desktop">W A S D or arrow keys to ride (or click and drag on the view) &middot; Space to brake &middot; B for the bell &middot; Q / E to turn the view &middot; R to reset &middot; T for a self-riding tour &middot; J to jump to the next landmark &middot; M to explore from above &middot; N or tap the corner map for the full map &middot; L for day / sunset / night &middot; K for sound &middot; P for photo mode (S saves)</p>
+      <p class="keys keys-touch">Press anywhere and drag the way you want to go (the stick appears under your finger); start a drag towards the back of the cycle to reverse &middot; red button to brake &middot; yellow button for the bell &middot; Explore button to hover around without the cycle &middot; tap the corner map for the full map &middot; 📷 for photo mode</p>
+    </div>
+  </div>
+
+  <!-- top-left HUD -->
+  <div id="hud">
+    <div id="hud-title">IISc Ride</div>
+    <div id="near" class="hidden"></div>
+  </div>
+
+  <!-- touch controls -->
+  <div id="joystick" class="hidden"><div id="stick"></div></div>
+  <button id="brake" class="hidden" aria-label="Brake">BRAKE</button>
+  <button id="reset" class="hidden" aria-label="Reset cycle">&#8634;</button>
+  <button id="bell" aria-label="Ring the bell">&#128276;</button>
+  <button id="mode" aria-label="Explore the map from above">&#128506;&#65039; Explore</button>
+
+  <!-- explore mode: move, zoom and turn the view -->
+  <div id="pad" class="hidden">
+    <div class="dpad">
+      <button data-act="y:1" aria-label="Move up">&#9650;</button>
+      <button data-act="x:-1" aria-label="Move left">&#9664;</button>
+      <button data-act="x:1" aria-label="Move right">&#9654;</button>
+      <button data-act="y:-1" aria-label="Move down">&#9660;</button>
+    </div>
+    <div class="zpad">
+      <button data-act="zoom:-1" aria-label="Zoom in">+</button>
+      <button data-act="zoom:1" aria-label="Zoom out">&minus;</button>
+      <button data-act="turn:1" aria-label="Turn left">&#8634;</button>
+      <button data-act="turn:-1" aria-label="Turn right">&#8635;</button>
+    </div>
+  </div>
+
+  <div id="credit">Map data &copy; OpenStreetMap contributors</div>
+
+  <script>
+    // If something breaks while loading, show the message on the start card (easier than opening the console).
+    function showLoadError(msg) { var s = document.getElementById('intro-status'); if (s && !window.__iiscRideReady) { window.__loadError = true; s.textContent = 'Something went wrong: ' + msg; } }
+    window.addEventListener('error', function (e) { showLoadError((e.message || 'error') + (e.filename ? ' (' + e.filename.split('/').pop() + ' line ' + e.lineno + ')' : '')); });
+    window.addEventListener('unhandledrejection', function (e) { showLoadError(String(e.reason)); });
+  </script>
+  <script type="module" src="src/main.js?v=261216204453"></script>
+  <script>
+    // If the game's code can't load (opened as a plain file), say so instead of hanging.
+    // (three.js is now in lib/three, so no internet is needed.)
+    setTimeout(function () {
+      if (window.__iiscRideReady || window.__loadError || window.__codeLoaded) return;
+      var s = document.getElementById('intro-status');
+      if (location.protocol === 'file:') s.textContent = 'Open this through the little server (run_server.py), not by double-clicking. See README.';
+      else s.textContent = 'Still loading... (if this stays, reload the page)';
+    }, 9000);
+  </script>
+</body>
+</html>
