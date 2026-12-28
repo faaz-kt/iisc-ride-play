@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=261227211800" />
+  <link rel="stylesheet" href="style.css?v=261228224327" />
   <script type="importmap">
     {
       "imports": {
@@ -23,15 +23,17 @@
 
   <!-- start screen -->
   <div id="intro">
-    <div class="intro-card">
+    <header>
       <h1>IISc Ride</h1>
-      <p>Cycle around the IISc campus. Ride up to any building to see its name.</p>
+      <p>The Indian Institute of Science, Bengaluru, as a little world you can cycle through</p>
+    </header>
+    <footer>
       <div id="load"><div id="load-fill"><span class="wheel"></span></div></div>
-      <p id="intro-status" class="muted">Loading the campus...</p>
+      <p id="intro-status">Loading the campus...</p>
       <button id="start" disabled>Start riding</button>
-      <p class="keys keys-desktop"><b>W A S D</b> to ride (or drag on the left half) &middot; <b>drag on the right half</b> to look around &middot; <b>V</b> to change the view &middot; <b>F</b> to fly as a bird &middot; Space to brake &middot; M for the map view &middot; J for the next landmark &middot; B bell &middot; L time of day &middot; T self-riding tour &middot; P photo &middot; R reset</p>
-      <p class="keys keys-touch"><b>Left side:</b> drag to ride &middot; <b>right side:</b> drag to look around, pinch to zoom &middot; 🎥 changes the view &middot; 🦅 flies you over the campus as a bird &middot; tap the small map to travel</p>
-    </div>
+      <p class="keys keys-desktop"><b>W A S D</b> to ride &middot; <b>drag on the right</b> to look around &middot; <b>V</b> to change the view &middot; <b>N</b> for the full map</p>
+      <p class="keys keys-touch"><b>Left side</b> to ride &middot; <b>right side</b> to look around &middot; tap the small map to travel</p>
+    </footer>
   </div>
 
   <!-- top-left HUD -->
@@ -44,7 +46,7 @@
   <div id="joystick" class="hidden"><div id="stick"></div></div>
   <button id="brake" class="hidden" aria-label="Brake">BRAKE</button>
   <button id="reset" class="hidden" aria-label="Reset cycle">&#8634;</button>
-  <button id="bell" aria-label="Ring the bell">&#128276;</button>
+  <button id="bell" class="hidden" aria-label="Ring the bell">&#128276;</button>
   <button id="mode" aria-label="Explore the map from above">&#128506;&#65039; Explore</button>
 
   <!-- explore mode: move, zoom and turn the view -->
@@ -71,7 +73,7 @@
     window.addEventListener('error', function (e) { showLoadError((e.message || 'error') + (e.filename ? ' (' + e.filename.split('/').pop() + ' line ' + e.lineno + ')' : '')); });
     window.addEventListener('unhandledrejection', function (e) { showLoadError(String(e.reason)); });
   </script>
-  <script type="module" src="src/main.js?v=261227211800"></script>
+  <script type="module" src="src/main.js?v=261228224327"></script>
   <script>
     // If the game's code can't load (opened as a plain file), say so instead of hanging.
     // (three.js is now in lib/three, so no internet is needed.)

@@ -1,9 +1,9 @@
 // Fly over the campus as a brahminy kite (the chestnut-and-white bird that circles over Bengaluru).
 // Stick or A/D banks and turns, W / stick up climbs, S / stick down dives, brake (or Space) hangs on the wind.
 import * as THREE from 'three';
-import { mat } from './kit.js?v=261227211800';
-import { pointInPoly, clamp, audioCtx } from './util.js?v=261227211800';
-import { buildings, BOUNDS } from './data.js?v=261227211800';
+import { mat } from './kit.js?v=261228224327';
+import { pointInPoly, clamp, audioCtx } from './util.js?v=261228224327';
+import { buildings, BOUNDS } from './data.js?v=261228224327';
 
 const C = { back: '#a4501f', belly: '#fff6e6', wing: '#b85c25', tip: '#3a2418', beak: '#f2b632', eye: '#1b1b22', leg: '#e8a22e' };
 const smooth = (color) => mat(color, { flatShading: false, roughness: 0.75 });
@@ -97,6 +97,15 @@ export class Bird {
     this.power += (p - this.power) * Math.min(1, dt * 3);
     this.flap += dt * (5 + this.power * 7);
     this.sync(dt);
+  }
+
+  // a lazy circle on the wind
+  soar(dt, cx, cz, r, y) {
+    this.t += dt; const a = this.t * 0.42;
+    this.root.visible = true; this.spot.visible = false; this.root.scale.setScalar(1.5);
+    this.pos.set(cx + Math.cos(a) * r, y + Math.sin(this.t * 0.31) * 1.6, cz + Math.sin(a) * r * 0.8); this.h = -a;
+    this.climb = 0; this.bank = -0.55; const p = Math.sin(this.t * 0.6) > 0.82 ? 0.6 : 0; this.power += (p - this.power) * Math.min(1, dt * 2); this.flap += dt * (5 + this.power * 6);
+    this.sync();
   }
 
   sync() {

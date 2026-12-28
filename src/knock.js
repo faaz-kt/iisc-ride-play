@@ -1,11 +1,11 @@
-// Things you can knock over with the cycle, brunosimon.com style: the big IISc letters at the start,
+// Things you can knock over with the cycle, brunosimon.com style:
 // traffic cones, blue campus bins and crates. A small home-made rigid-body sim: each thing is a box
 // (or a squat cylinder treated as a box) that slides, tumbles, bounces and settles on its faces.
 import * as THREE from 'three';
-import { mat, shadowed } from './kit.js?v=261227211800';
-import { loadModel, findNode } from './models.js?v=261227211800';
-import { g, points, BOUNDARY } from './data.js?v=261227211800';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261227211800';
+import { mat, shadowed } from './kit.js?v=261228224327';
+import { loadModel, findNode } from './models.js?v=261228224327';
+import { g, points, BOUNDARY } from './data.js?v=261228224327';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261228224327';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const GRAV = 22;
@@ -88,23 +88,6 @@ export function buildKnockables(scene, colliders, fx) {
 
   // ---- where things stand ----
   const [sx, sz] = g(231, 262);                        // start, on Amra Marg
-  const letters = [['L_I1', -3.1], ['L_I2', -1.35], ['L_S', 0.55], ['L_c', 2.45]];
-  loadModel('letters').then((m) => {
-    if (!m) return;
-    for (const [name, guess] of letters) {
-      const n = findNode(m, name); if (!n) continue;
-      const dx = n.position.x || guess;
-      n.parent.remove(n); n.position.set(0, 0, 0);
-      const s = sizeOf(n);
-      const b = new Body(n, new THREE.Vector3(s.x / 2, s.y / 2, s.z / 2), 3, root); b.letter = true;
-      // on the lawn in front of the start, facing the camera (which starts north of the cycle)
-      b.place(sx - dx * 1.15, sz + 7.5, Math.PI); bodies.push(b);
-    }
-  });
-  const cones = [];
-  for (let i = 0; i < 7; i++) cones.push([sx + 7 + i * 2.2, sz + (i % 2 ? 1.2 : -1.2), 0]);   // slalom east of the start
-  for (const [px, pz] of [[sx - 9, sz + 4], [sx - 10.5, sz + 4.6], [sx - 9.7, sz + 5.6]]) cones.push([px, pz, 0.3]);
-  add(proceduralCone, cones, 0.6, 'cone', 1.7);
   const bins = [];
   for (const name of ['Parking near Nesara', 'Juice Centre', 'Kabini front', 'Sarvam', 'Parking near Library', 'Bus stop']) {
     const p = points[name]; if (p) bins.push([p[0] + 1.6, p[1] + 1.3, 0]);

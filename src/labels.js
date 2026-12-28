@@ -1,8 +1,8 @@
 // Floating name boards over every named building. They fade in as the cycle comes close and
 // fade out again when it rides away, so the map never looks cluttered.
 import * as THREE from 'three';
-import { FONT, centroid } from './kit.js?v=261227211800';
-import { pointInPoly, nearestOnPoly } from './util.js?v=261227211800';
+import { FONT, centroid } from './kit.js?v=261228224327';
+import { pointInPoly, nearestOnPoly } from './util.js?v=261228224327';
 
 const SHOW = 26, HIDE = 38;      // fully visible inside SHOW units, gone beyond HIDE
 
@@ -49,7 +49,7 @@ export function buildLabels(scene, buildings, lawns) {
   if (document.fonts) document.fonts.load(`800 44px ${FONT}`).then(() => items.forEach((it) => { if (!it.c) return; drawLabel(it.c, it.text); it.tex.needsUpdate = true; })).catch(() => {});
 
   // returns the name of the place the cycle is at (or right next to), for the little HUD pill
-  return function update(px, pz, range = 1, size = 1) {
+  return function update(px, pz, range = 1, size = 1, cam = null) {
     let near = null, nearD = Infinity;
     for (const it of items) {
       const d = Math.hypot(it.x - px, it.z - pz);
@@ -59,7 +59,8 @@ export function buildLabels(scene, buildings, lawns) {
       }
       if (!it.sp) { if (d < HIDE * range + 8) make(it); else continue; }
       else if (d > HIDE * range + 30 && it.sp.material.opacity < 0.02) { drop(it); continue; }
-      const o = THREE.MathUtils.clamp((HIDE * range - d) / ((HIDE - SHOW) * range), 0, 1);
+      let o = THREE.MathUtils.clamp((HIDE * range - d) / ((HIDE - SHOW) * range), 0, 1);
+      if (cam) o *= THREE.MathUtils.clamp((Math.hypot(it.x - cam.x, it.y0 - cam.y, it.z - cam.z) - 9) / 7, 0, 1);   // never a giant board in your face
       it.sp.material.opacity += (o - it.sp.material.opacity) * 0.15;
       it.sp.visible = it.sp.material.opacity > 0.02;
       if (it.range !== range || it.size !== size) { it.range = range; it.size = size; it.sp.scale.set(19 * range * size, 1.78 * range * size, 1); it.sp.position.y = it.y0 + (range - 1) * 2; }
