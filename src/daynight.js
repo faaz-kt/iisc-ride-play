@@ -2,16 +2,16 @@
 // button cycles Live -> Day -> Sunset -> Night. ?time=21 in the address sets a fixed hour.
 // At night: dark blue sky, moonlight, the street lamps glow with pools of light, windows light up.
 import * as THREE from 'three';
-import { NIGHT } from './buildings.js?v=261228214726';
-import { LEAF } from './foliage.js?v=261228214726';
-import { SKY } from './world.js?v=261228214726';
+import { NIGHT } from './buildings.js?v=261228214940';
+import { LEAF } from './foliage.js?v=261228214940';
+import { SKY } from './world.js?v=261228214940';
 
 const KEYS = [   // hour, sky top, horizon, fog, hemisphere sky, hemi ground, hemi k, sun colour, sun k, exposure, night
   [0, '#0b1630', '#1c2a4a', '#1e2b48', '#5d78b8', '#2a2a36', 1.1, '#a9c0ff', 1.0, 1.2, 1],
   [5.2, '#0f1d3d', '#2a3557', '#273352', '#5d78b8', '#2a2a36', 1.1, '#a9c0ff', 1.0, 1.2, 1],
   [6.2, '#5a7fb8', '#ffb98a', '#e8b493', '#9fb4d6', '#6a5a44', 0.6, '#ffb070', 1.6, 1.0, 0.45],
-  [7.5, '#58b6f2', '#ffe9d8', '#f7e0da', '#b4bcf7', '#cf9a7c', 1.7, '#ffd09a', 2.7, 1.05, 0],
-  [16.5, '#58b6f2', '#ffe9d8', '#f7e0da', '#b4bcf7', '#cf9a7c', 1.7, '#ffd09a', 2.7, 1.05, 0],
+  [7.5, '#58b6f2', '#ffe9d8', '#f7e0da', '#bcc4f7', '#d3a78a', 1.7, '#ffe0b6', 2.75, 1.05, 0],
+  [16.5, '#58b6f2', '#ffe9d8', '#f7e0da', '#bcc4f7', '#d3a78a', 1.7, '#ffe0b6', 2.75, 1.05, 0],
   [17.9, '#6f86e0', '#ffb48a', '#ffbfa0', '#a59cf0', '#b0685a', 1.45, '#ff9a55', 2.5, 1.05, 0.2],
   [18.7, '#4a4fae', '#ff8f7a', '#b06f8e', '#7f72e0', '#6a4060', 1.4, '#ff7a55', 1.5, 1.1, 0.7],
   [19.6, '#0f1d3d', '#2a3557', '#273352', '#5d78b8', '#2a2a36', 1.1, '#a9c0ff', 1.0, 1.2, 1],

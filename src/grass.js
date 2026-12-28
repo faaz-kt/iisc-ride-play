@@ -3,8 +3,8 @@
 // so the whole campus has grass while only one patch is ever drawn. Each blade takes the colour of the ground it
 // stands on, so grass and ground melt together.
 import * as THREE from 'three';
-import { groundTex } from './data.js?v=261228214726';
-import { isTouch } from './controls.js?v=261228214726';
+import { groundTex } from './data.js?v=261228214940';
+import { isTouch } from './controls.js?v=261228214940';
 
 const HEAD = `
   uniform sampler2D uMask; uniform vec4 uBounds; uniform vec2 uCenter; uniform float uSize, uGrow, uTime; uniform vec3 uRider;
@@ -32,12 +32,12 @@ export function buildGrass(root, ground) {
     sh.vertexShader = 'attribute vec2 aRnd; attribute float aCorner;' + HEAD + sh.vertexShader.replace('#include <begin_vertex>', `
       vec2 w = wrapAt(position.xz); vec4 gr = groundAt(w);
       float edge = 1.0 - smoothstep(uSize * 0.36, uSize * 0.49, length(w - uCenter));
-      float tall = n2(w * 2.3), h = gr.a * edge * (0.24 + 0.36 * aRnd.x) * (0.55 + 0.75 * tall) * uGrow;
+      float tall = n2(w * 2.3), h = gr.a * edge * (0.15 + 0.2 * aRnd.x) * (0.6 + 0.75 * tall) * uGrow;
       vTip = aCorner < 0.5 ? 1.0 : 0.0;
       vG = gr.rgb * mix(0.62, 1.32, vTip) * (0.86 + 0.3 * aRnd.y) * mix(vec3(0.94, 1.0, 0.98), vec3(1.12, 1.04, 0.72), tall);
       vec3 transformed = vec3(w.x, h < 0.05 ? -5.0 : 0.02, w.y);
       vec2 toCam = normalize(cameraPosition.xz - w + 0.001); vec2 sideways = vec2(-toCam.y, toCam.x);
-      float width = 0.062 * uGrow * (0.7 + 0.6 * aRnd.y);
+      float width = 0.05 * uGrow * (0.7 + 0.6 * aRnd.y);
       if (aCorner > 1.5) transformed.xz += sideways * width; else if (aCorner > 0.5) transformed.xz -= sideways * width;
       else {
         float gust = sin(uTime * 1.5 + w.x * 0.32 + w.y * 0.21) + 0.5 * sin(uTime * 3.1 + w.x * 0.9);
@@ -63,8 +63,8 @@ export function buildGrass(root, ground) {
         float on = step(0.6, gr.a) * step(aRnd.x, 0.1 + drift) * edge; float kind = n2(w * 0.55 + 90.0) + aRnd.y * 0.18;
         vC = kind < 0.42 ? vec3(1.0, 0.98, 0.9) : kind < 0.6 ? vec3(1.0, 0.55, 0.72) : kind < 0.78 ? vec3(1.0, 0.8, 0.25) : vec3(0.72, 0.58, 1.0);
         vR = aRnd.y * 6.28; vTip = 0.0; vG = vec3(0.0);
-        vec3 p = vec3(w.x, on < 0.5 ? -9.0 : 0.3 + aRnd.y * 0.25, w.y); p.x += 0.05 * sin(uTime * 1.5 + w.x * 0.32 + w.y * 0.21);
-        vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = (0.12 + 0.07 * aRnd.x) * uGrow * uPx / -mv.z;
+        vec3 p = vec3(w.x, on < 0.5 ? -9.0 : 0.2 + aRnd.y * 0.14, w.y); p.x += 0.05 * sin(uTime * 1.5 + w.x * 0.32 + w.y * 0.21);
+        vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = (0.1 + 0.06 * aRnd.x) * uGrow * uPx / -mv.z;
       }`,
     fragmentShader: `uniform vec3 uLight; varying vec3 vC; varying float vR;
       void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float a = atan(q.y, q.x) + vR, r = length(q); if (r > 0.62 + 0.36 * cos(a * 5.0)) discard;
@@ -77,8 +77,8 @@ export function buildGrass(root, ground) {
   ground.then((g) => { if (!g) return; U.uMask.value = g.mask; blades.visible = fl.visible = true; });
   return {
     // x, z: what the camera is centred on; reach: how wide the patch must be; rider: is the cycle on the grass here
-    update(time, x, z, reach, riderOn, px, light) {
-      U.uTime.value = time; U.uCenter.value.set(x, z); U.uSize.value = reach; U.uGrow.value = Math.max(1, Math.pow(reach / 60, 0.8));
+    update(time, x, z, reach, riderOn, px, light, low) {
+      U.uTime.value = time; U.uCenter.value.set(x, z); U.uSize.value = reach; U.uGrow.value = low ? 1.2 : Math.max(1, Math.pow(reach / 60, 0.8));
       U.uRider.value.set(x, riderOn ? 1 : 0, z); fm.uniforms.uPx.value = px; fm.uniforms.uLight.value.setScalar(light);
       const show = reach < 170 && !!U.uMask.value; blades.visible = fl.visible = show;
     },

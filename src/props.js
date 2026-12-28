@@ -3,13 +3,13 @@
 // Everything that repeats (cycles, lamps...) is instanced so tablets stay smooth.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat, box, cyl, shadowed, signBoard, centroid, faceToward, edgeNormal, area } from './kit.js?v=261228214726';
-import { trees } from './art.js?v=261228214726';
-import { points, roads, buildings, lawns, BOUNDARY, g } from './data.js?v=261228214726';
-import { isTouch } from './controls.js?v=261228214726';
-import { pointInPoly } from './util.js?v=261228214726';
-import { loadModel, instanceModel } from './models.js?v=261228214726';
-import { NIGHT } from './buildings.js?v=261228214726';
+import { mat, box, cyl, shadowed, signBoard, centroid, faceToward, edgeNormal, area } from './kit.js?v=261228214940';
+import { trees, CLEAR } from './art.js?v=261228214940';
+import { points, roads, buildings, lawns, BOUNDARY, g } from './data.js?v=261228214940';
+import { isTouch } from './controls.js?v=261228214940';
+import { pointInPoly } from './util.js?v=261228214940';
+import { loadModel, instanceModel } from './models.js?v=261228214940';
+import { NIGHT } from './buildings.js?v=261228214940';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
@@ -367,7 +367,7 @@ function lamps(root, colliders) {
         const x = ax + dx * d + -dz * off * side, z = az + dz * d + dx * off * side;
         side = -side;
         const onRoad = nearestRoad(x, z); // skip spots that land on a crossing road
-        if (onRoad.d < onRoad.w / 2 + 0.6 || !pointInPoly(x, z, BOUNDARY) || inBuilding(x, z) || spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 6)) continue;
+        if (onRoad.d < onRoad.w / 2 + 0.6 || CLEAR.some((c) => pointInPoly(x, z, c)) || !pointInPoly(x, z, BOUNDARY) || inBuilding(x, z) || spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 6)) continue;
         spots.push([x, z, Math.atan2(dz * side, -dx * side)]);
       }
       carry = (len - (13 - carry)) % 13;

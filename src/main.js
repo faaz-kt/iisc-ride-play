@@ -1,21 +1,21 @@
 // IISc Ride: entry point. Sets up the renderer, camera, light, world and cycle, then runs the game loop.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=261228214726';
-import { buildKnockables } from './knock.js?v=261228214726';
-import { buildFx } from './fx.js?v=261228214726';
-import { LEAF } from './foliage.js?v=261228214726';
-import { NIGHT } from './buildings.js?v=261228214726';
-import { Cycle } from './cycle.js?v=261228214726';
-import { Bird } from './bird.js?v=261228214726';
-import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=261228214726';
-import { g, roads, buildings, BOUNDS } from './data.js?v=261228214726';
-import { centroid } from './kit.js?v=261228214726';
-import { buildMinimap } from './minimap.js?v=261228214726';
-import { buildTraffic } from './traffic.js?v=261228214726';
-import { buildLife } from './life.js?v=261228214726';
-import { buildDayNight } from './daynight.js?v=261228214726';
-import { buildSound } from './sound.js?v=261228214726';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261228214726';
+import { buildWorld } from './world.js?v=261228214940';
+import { buildKnockables } from './knock.js?v=261228214940';
+import { buildFx } from './fx.js?v=261228214940';
+import { LEAF } from './foliage.js?v=261228214940';
+import { NIGHT } from './buildings.js?v=261228214940';
+import { Cycle } from './cycle.js?v=261228214940';
+import { Bird } from './bird.js?v=261228214940';
+import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=261228214940';
+import { g, roads, buildings, BOUNDS } from './data.js?v=261228214940';
+import { centroid } from './kit.js?v=261228214940';
+import { buildMinimap } from './minimap.js?v=261228214940';
+import { buildTraffic } from './traffic.js?v=261228214940';
+import { buildLife } from './life.js?v=261228214940';
+import { buildDayNight } from './daynight.js?v=261228214940';
+import { buildSound } from './sound.js?v=261228214940';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261228214940';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -197,7 +197,7 @@ function placeCamera(dt) {
   const card = introT < 1 ? 1 - introT * introT * (3 - 2 * introT) : 0;
   if (card > 0) {
     const tall = camera.aspect < 1;
-    _card.position.set(tall ? 113 : 106.5, tall ? 5 : 3.6, tall ? -93 : -79); _card.up.set(0, 1, 0); _card.lookAt(tall ? 116.5 : 115.2, tall ? 10 : 9.2, -28);
+    _card.position.set(tall ? 113 : 106.5, tall ? 5 : 3.6, tall ? -93 : -79); _card.up.set(0, 1, 0); _card.lookAt(tall ? 116.5 : 116.6, tall ? 11.5 : 9.6, -28);
     camera.position.lerp(_card.position, card); camera.quaternion.slerp(_card.quaternion, card);
   }
   const far = Math.max(1, exploring || view === 'toy' ? zoom : 1);
