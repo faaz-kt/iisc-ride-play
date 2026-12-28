@@ -3,9 +3,10 @@
 // hand-coded version, so the ride always works.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { signBoard } from './kit.js?v=261228221421';
+import { heritage } from './heritage.js?v=261228224209';
+import { signBoard } from './kit.js?v=261228224209';
 
-export const MODEL_VERSION = '8';
+export const MODEL_VERSION = '11';
 const loader = new GLTFLoader();
 const cache = new Map();
 let pending = 0;
@@ -17,7 +18,7 @@ function prepare(root) {
     if (o.isMesh) {
       o.castShadow = true; o.receiveShadow = true;
       const m = o.material;
-      if (m && m.isMeshStandardMaterial) { m.flatShading = true; m.needsUpdate = true; }
+      if (m && m.isMeshStandardMaterial) { m.flatShading = true; heritage(m); m.needsUpdate = true; }
     }
     if (o.userData && o.userData.sign) signs.push(o);
   });

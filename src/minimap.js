@@ -1,9 +1,9 @@
 // Mini-map in the corner (like CODM's): a small round 2D map that turns with the view, the cycle in the middle.
 // Tap it (or press N) for the full map of the whole campus; tap a place there to ride or hover there.
-import { trees } from './art.js?v=261228221421';
-import { buildings, roads, lawns, groundTex, BOUNDARY, BOUNDS } from './data.js?v=261228221421';
-import { centroid } from './kit.js?v=261228221421';
-import { pointInPoly } from './util.js?v=261228221421';
+import { trees } from './art.js?v=261228224209';
+import { buildings, roads, lawns, groundTex, BOUNDARY, BOUNDS } from './data.js?v=261228224209';
+import { centroid } from './kit.js?v=261228224209';
+import { pointInPoly } from './util.js?v=261228224209';
 
 const M = 12;                                   // margin round the campus wall, game units
 const MX0 = BOUNDS[0] - M, MZ0 = BOUNDS[1] - M, MX1 = BOUNDS[2] + M, MZ1 = BOUNDS[3] + M;

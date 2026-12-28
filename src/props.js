@@ -3,13 +3,13 @@
 // Everything that repeats (cycles, lamps...) is instanced so tablets stay smooth.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat, box, cyl, shadowed, signBoard, centroid, faceToward, edgeNormal, area } from './kit.js?v=261228221421';
-import { trees, CLEAR } from './art.js?v=261228221421';
-import { points, roads, buildings, lawns, BOUNDARY, g } from './data.js?v=261228221421';
-import { isTouch } from './controls.js?v=261228221421';
-import { pointInPoly } from './util.js?v=261228221421';
-import { loadModel, instanceModel } from './models.js?v=261228221421';
-import { NIGHT } from './buildings.js?v=261228221421';
+import { mat, box, cyl, shadowed, signBoard, centroid, faceToward, edgeNormal, area } from './kit.js?v=261228224209';
+import { trees, CLEAR } from './art.js?v=261228224209';
+import { points, roads, buildings, lawns, BOUNDARY, g } from './data.js?v=261228224209';
+import { isTouch } from './controls.js?v=261228224209';
+import { pointInPoly } from './util.js?v=261228224209';
+import { loadModel, instanceModel } from './models.js?v=261228224209';
+import { NIGHT } from './buildings.js?v=261228224209';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
@@ -82,8 +82,31 @@ function statue(root, colliders, polys) {
   soft(new THREE.SphereGeometry(0.2, 18, 14), BRONZE, 0, 5.46, 0.02); soft(new THREE.SphereGeometry(0.15, 14, 10).scale(1, 1.2, 0.8), BRONZE, 0, 5.33, 0.11); soft(new THREE.CylinderGeometry(0.17, 0.2, 0.26, 16), BRONZE2, 0, 5.68, 0);
   for (const sx of [-1, 1]) { const arm = soft(new THREE.CapsuleGeometry(0.095, 0.5, 5, 10), BRONZE, sx * 0.29, 4.82, 0.2); arm.rotation.set(-1.05, 0, sx * -0.35); }
   g.add(box(0.5, 0.13, 0.17, BRONZE2, 0, 4.72, 0.46)); g.add(box(0.1, 0.32, 0.1, BRONZE2, 0, 4.85, 0.46));
+  // the wide wall behind him, a pavilion at each end with a bronze panel and a planter on its roof
+  for (const s of [-1, 1]) {
+    const w = box(3.6, 1.25, 0.4, STONE, s * 2.95, 0, -1.35); w.rotation.y = s * -0.16; g.add(w); const cp = box(3.8, 0.14, 0.56, STONE2, s * 2.95, 1.25, -1.35); cp.rotation.y = s * -0.16; g.add(cp);
+    g.add(box(2.3, 0.3, 1.7, STONE2, s * 5.5, 0, -0.75)); g.add(box(2.0, 1.75, 1.35, STONE, s * 5.5, 0.3, -0.75)); g.add(box(2.4, 0.2, 1.75, STONE2, s * 5.5, 2.05, -0.75)); g.add(box(2.1, 0.22, 1.45, '#8c5a40', s * 5.5, 2.25, -0.75));
+    g.add(box(1.35, 1.15, 0.05, '#4a3a38', s * 5.5, 0.6, -0.06)); g.add(box(1.0, 0.8, 0.06, BRONZE2, s * 5.5, 0.78, -0.05));
+    for (const e of [-0.82, 0.82]) soft(new THREE.CylinderGeometry(0.12, 0.13, 1.6, 12), STONE2, s * 5.5 + e, 1.15, 0.0);
+    g.add(box(1.35, 1.15, 0.05, STONE2, s * 5.5, 0.6, -1.45));
+  }
+  // terraces of flowers curving round the steps: violet, red, white and gold (as in every photo of the memorial)
+  const beds = [], fl = [], prof = [[3.45, 0.02], [3.45, 0.66], [3.9, 0.64], [3.92, 0.5], [4.38, 0.48], [4.4, 0.34], [4.86, 0.32], [4.88, 0.18], [5.4, 0.16], [5.45, 0]].map(([r, y]) => new THREE.Vector2(r, y));
+  for (const s of [-1, 1]) beds.push(new THREE.LatheGeometry(prof, 26, s > 0 ? 0.36 : -1.2, 0.84).translate(0, 0, 0.35));
+  for (const s of [-1, 1]) for (const a of [s > 0 ? 0.36 : -1.2, s > 0 ? 1.2 : -0.36]) {   // closed ends
+    beds.push(new THREE.ShapeGeometry(new THREE.Shape([...prof, new THREE.Vector2(3.45, 0)])).toNonIndexed().rotateY(a - Math.PI / 2).translate(0, 0, 0.35)); }
+  const bed = shadowed(new THREE.Mesh(mergeGeometries(beds.map((b) => (b.index ? b.toNonIndexed() : b))), mat('#5c8a42', { flatShading: false, side: THREE.DoubleSide }))); g.add(bed);
+  const ROWS = [[3.6, 0.72, ['#8f6fd8', '#a58be6', '#7a5cc6'], 0.13], [3.78, 0.71, ['#8f6fd8', '#a58be6'], 0.12], [4.08, 0.55, ['#d9304c', '#e8415f'], 0.12], [4.26, 0.55, ['#e8415f', '#f06a86'], 0.12], [4.56, 0.39, ['#fff6ea', '#ffffff'], 0.11], [4.74, 0.39, ['#fff6ea', '#ffe9f0'], 0.11], [5.04, 0.23, ['#ffb82e', '#ffcf4d'], 0.11], [5.24, 0.22, ['#ffcf4d', '#ff9f38'], 0.11]];
+  for (const [r, y, cols, k] of ROWS) for (const s of [-1, 1]) { const n = Math.round(r * 0.8 / (isTouch ? 0.12 : 0.085)); for (let i = 0; i < n; i++) { const a = s * (0.38 + (i + Math.random()) / n * 0.8), rr = r + (Math.random() - 0.5) * 0.2; fl.push([Math.sin(a) * rr, y + Math.random() * 0.07, 0.35 + Math.cos(a) * rr, k * (0.45 + Math.random() * 0.35), Math.random() < 0.12 ? '#6f9c4a' : cols[i % cols.length]]); } }
+  // planters on the pavilions, and a flower hedge along the back, facing the road
+  for (const s of [-1, 1]) for (let i = 0; i < 70; i++) fl.push([s * 5.5 + (Math.random() - 0.5) * 1.9, 2.56, -0.75 + (Math.random() - 0.5) * 1.25, 0.085, ['#8f6fd8', '#ffcf4d', '#4f8a3c', '#e8415f'][i % 4]]);
+  g.add(box(8.4, 0.5, 0.7, '#5c8a42', 0, 0, -2.1));
+  for (let i = 0; i < 120; i++) fl.push([(Math.random() - 0.5) * 8.2, 0.54 + Math.random() * 0.06, -2.1 + (Math.random() - 0.5) * 0.6, 0.11, ['#e8415f', '#ffcf4d', '#fff6ea', '#ff7fa8', '#8f6fd8'][i % 5]]);
+  const fm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), mat('#ffffff', { flatShading: false }), fl.length), fc = new THREE.Color();
+  fl.forEach(([fx, fy, fz, k, col], i) => { fm.setMatrixAt(i, _m.compose(_p.set(fx, fy, fz), _q.identity(), new THREE.Vector3(k, k * 0.85, k))); fm.setColorAt(i, fc.set(col)); });
+  fm.receiveShadow = true; fm.computeBoundingSphere(); g.add(fm);
   root.add(g);
-  colliders.push({ x, z, r: 3.1 });
+  polys.push([[-6.7, -2.4], [6.7, -2.4], [6.7, 0.6], [5.4, 2.6], [3.4, 4.9], [1.6, 5.8], [1.5, 3.8], [-1.5, 3.8], [-1.6, 5.8], [-3.4, 4.9], [-5.4, 2.6], [-6.7, 0.6]].map(([px, pz]) => [x + px, z + pz]));
   forecourt(root, polys);
 }
 
@@ -107,7 +130,7 @@ function forecourt(root, polys) {
   }
   const lathe = new THREE.LatheGeometry([[0.06, -0.3], [0.1, -0.27], [0.055, -0.2], [0.115, -0.04], [0.06, 0.16], [0.09, 0.26], [0.06, 0.3]].map(([r, y]) => new THREE.Vector2(r, y)), 8);
   inst(lathe, STONE, balls); inst(new THREE.BoxGeometry(1, 1, 1), STONE, posts); inst(new THREE.BoxGeometry(1, 1, 1), CAPS, caps); inst(new THREE.BoxGeometry(1, 1, 1), CAPS, rails); inst(new THREE.BoxGeometry(1, 1, 1), HEDGE, hedge);
-  const fl = inst(new THREE.IcosahedronGeometry(0.1, 1), mat('#ffffff', { flatShading: false }), flowers, false), c = new THREE.Color(), pal = ['#e8415f', '#ff7fa8', '#ffd25e', '#fff3e2', '#e8415f'];
+  const fl = inst(new THREE.IcosahedronGeometry(0.11, 0), mat('#ffffff', { flatShading: false }), flowers, false), c = new THREE.Color(), pal = ['#e8415f', '#ff7fa8', '#ffd25e', '#fff3e2', '#e8415f'];
   for (let i = 0; i < flowers.length; i++) fl.setColorAt(i, c.set(pal[i % pal.length]));
 }
 
@@ -568,7 +591,7 @@ function ugSteps(root, polys) {
 function benches(root, colliders) {
   const spots = [];
   const st = points['Tata statue'];
-  if (st) for (const [dx, dz] of [[-5, 3.5], [5, 3.5], [-5, -3.5], [5, -3.5]]) spots.push([st[0] + dx, st[1] + dz, Math.atan2(-dx, -dz)]);
+  if (st) for (const dx of [-21, -15.5, 14, 19.5]) spots.push([st[0] + dx, st[1] - 5.4, 0]);   // along the balustrade, looking at the building
   const lib = points['Parking near Library'];
   if (lib) for (const dx of [6, 9]) spots.push([lib[0] + dx, lib[1] + 3.2, Math.PI]);
   const sv = points['Sarvam'];

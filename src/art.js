@@ -1,10 +1,10 @@
 // The hand-made part of the map. src/data.js is what the survey says; this file is what makes it a picture:
 // where trees are cleared, which special trees stand where, and how the ground is painted.
 // Real places, real species; only the crowding is thinned so the buildings can be seen.
-import { trees as RAW, treeSpecies, buildings, roads } from './data.js?v=261228221421';
-import { pointInPoly } from './util.js?v=261228221421';
+import { trees as RAW, treeSpecies, buildings, roads } from './data.js?v=261228224209';
+import { pointInPoly } from './util.js?v=261228224209';
 
-for (const s of ['pine', 'fig']) if (!treeSpecies.includes(s)) treeSpecies.push(s);
+for (const s of ['pine', 'fig', 'bare']) if (!treeSpecies.includes(s)) treeSpecies.push(s);
 const S = (name) => treeSpecies.indexOf(name);
 
 // ---- clearings: no surveyed trees inside these (x, z in game units)
@@ -12,7 +12,7 @@ export const FORECOURT = [[90.5, -33.5], [98, -32.5], [116.5, -32], [136, -30.5]
 export const CLEAR = [
   FORECOURT,
   [[97, -84], [134, -84], [134, -55], [97, -55]],              // the view across Amra Marg to the tower
-  [[104, -99], [125, -99], [125, -84], [104, -84]],            // where the camera stands for the opening picture on an upright phone
+  [[95, -100], [126, -100], [126, -84], [95, -84]],            // where the camera stands for the opening picture on an upright phone
   [[92, -34], [143, -32], [143, -16.5], [92, -16.5]],          // against the walls
 ];
 
@@ -20,10 +20,12 @@ export const CLEAR = [
 // tall leaning Cook pines off both ends and by the statue, the great weeping fig and mangoes to the east,
 // dark green all round and nothing in front of the tower
 const PLACED = [
-  [150.2, -30.5, 1.6, 'pine'], [147, -22.5, 1.4, 'pine'], [87.8, -34.8, 1.5, 'pine'], [83.8, -29, 1.35, 'pine'], [84.2, -54, 1.5, 'pine'],
-  [94.6, -61.5, 1.5, 'pine'], [135.2, -60.4, 1.6, 'pine'],
-  [150.4, -41.6, 4.8, 'fig'], [146.8, -34, 2.6, 'mango'], [83.4, -43.8, 4.0, 'fig'], [90.4, -24, 2.4, 'mango'],
-  [139.6, -61, 5.2, 'rain'], [89.4, -61.8, 5.4, 'rain'],
+  // Cook pines: two at each front corner of the sand, others behind the roof beside the tower (drone photos)
+  [142.8, -53, 1.6, 'pine'], [146.4, -47.2, 1.45, 'pine'], [90.4, -52.6, 1.55, 'pine'], [87.4, -46.4, 1.4, 'pine'],
+  [122.6, -13.4, 1.6, 'pine'], [126.4, -10.2, 1.4, 'pine'], [109.2, -12.8, 1.5, 'pine'], [150.6, -29.5, 1.5, 'pine'], [84.6, -29, 1.45, 'pine'],
+  // the bare tree on the lawn, the great weeping figs and the mangoes off each end
+  [128.8, -60.4, 5.0, 'bare'], [150.6, -40.6, 4.8, 'fig'], [146.6, -34.4, 2.6, 'mango'], [83.2, -40.2, 4.2, 'fig'], [89.6, -25, 2.4, 'mango'],
+  [139.8, -61.4, 5.2, 'rain'], [88.6, -62, 5.4, 'rain'],
 ];
 
 function nearRoad(x, z) {
@@ -59,6 +61,27 @@ function compose() {
   return out;
 }
 export const trees = compose();
+
+// ---- groves: from the air the Main Building stands in a sea of trees, packed solid behind it and off both ends
+export const groves = { bushes: [] };
+{ let seed = 5; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const near = buildings.filter((b) => b.poly.some(([x, z]) => x > 60 && x < 175 && z > -75 && z < 45));
+  const wall = (x, z) => { let d = 99; for (const b of near) { if (pointInPoly(x, z, b.poly)) return 0;
+    for (let i = 0; i < b.poly.length; i++) { const [ax, az] = b.poly[i], [bx, bz] = b.poly[(i + 1) % b.poly.length], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - ax - t * dx, z - az - t * dz)); } } return d; };
+  const KINDS = [['rain', 6.2], ['mahogany', 4.4], ['mango', 3.8], ['copperpod', 4.2], ['rain', 5.4], ['mango', 3.2], ['mahua', 3.6]];
+  const local = trees.filter(([x, z]) => x > 60 && x < 175 && z > -75 && z < 45);
+  for (const zone of [[[80, -15], [160, -13], [160, 24], [80, 24]], [[143.5, -60], [166, -60], [166, -14], [143.5, -14]], [[74, -62], [89, -62], [91.5, -40], [92, -14], [74, -14]]]) {
+    const xs = zone.map((p) => p[0]), zs = zone.map((p) => p[1]);
+    for (let z = Math.min(...zs); z < Math.max(...zs); z += 4.2) for (let x = Math.min(...xs); x < Math.max(...xs); x += 4.2) {
+      const px = x + R() * 3, pz = z + R() * 3, [kind, r0] = KINDS[Math.floor(R() * KINDS.length)], r = r0 * (0.85 + R() * 0.3), road = nearRoad(px, pz);
+      if (!pointInPoly(px, pz, zone) || CLEAR.some((c) => pointInPoly(px, pz, c)) || road < 1.2) continue;
+      if (R() < 0.75 && wall(px, pz) > 1.2) groves.bushes.push([px + (R() - 0.5) * 2, pz + (R() - 0.5) * 2, 0.5 + R() * 0.6]);
+      if (wall(px, pz) < 1.6 + r * 0.45 || local.some((o) => Math.hypot(o[0] - px, o[1] - pz) < (o[2] + r) * 0.52)) continue;
+      const t = [px, pz, r, S(kind)]; trees.push(t); local.push(t);
+    }
+  }
+  groves.bushes = groves.bushes.filter(([x, z]) => nearRoad(x, z) > 1 && wall(x, z) > 1);
+}
 
 // ---- the ground: extra paint on top of the aerial view. g is a canvas already in game units.
 export function paintGround(g) {

@@ -156,14 +156,19 @@ export function leafMaterial({ cards = true, wind = 0.009, windUniform } = {}) {
   return m;
 }
 
-// The simple crown far trees use: one soft ball, darker below.
-export function farCrown(detail) {
-  const g = new THREE.IcosahedronGeometry(1, detail), pos = g.attributes.position, c = [];
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), k = 1 + 0.13 * Math.sin(x * 6.1 + 1) * Math.sin(z * 5.3) + 0.08 * Math.sin(y * 7 + x * 3);
-    pos.setXYZ(i, x * k, y * k, z * k); const t = 0.62 + 0.38 * (y * 0.5 + 0.5); c.push(t * 0.98, t, t * 0.88);
+// The simple crown far trees use: a cluster of soft clumps in one shape, darker below and between the clumps.
+export function farCrown(count) {
+  const P = [], N = [], C = [], v = new THREE.Vector3(), n = new THREE.Vector3();
+  const lobes = [[0, 0.3, 0, 0.72], [0.55, 0.02, 0.2, 0.52], [-0.5, 0.0, 0.32, 0.54], [0.08, -0.04, -0.58, 0.54], [-0.3, 0.42, -0.3, 0.44], [0.34, 0.4, 0.34, 0.42]].slice(0, count);
+  for (const [x, y, z, r] of lobes) {
+    const g = new THREE.IcosahedronGeometry(r, 0).toNonIndexed(), pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      n.fromBufferAttribute(pos, i).normalize(); v.copy(n).multiplyScalar(r * (1 + 0.1 * Math.sin(n.x * 7 + x * 9) * Math.sin(n.z * 6 + z * 5)));
+      v.y *= 0.82; v.x += x; v.y += y; v.z += z; P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z);
+      const t = 0.5 + 0.42 * THREE.MathUtils.clamp((v.y + 0.5) / 1.4, 0, 1) + 0.06 * n.y; C.push(t * 0.96, t, t * 0.86);
+    }
   }
-  g.setAttribute('normal', new THREE.Float32BufferAttribute([...Array(pos.count).keys()].flatMap((i) => { const v = new THREE.Vector3().fromBufferAttribute(pos, i).normalize(); return [v.x, v.y, v.z]; }), 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
   return g;
 }

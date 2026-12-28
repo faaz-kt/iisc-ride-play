@@ -3,19 +3,21 @@
 // Everything is in GAME UNITS (1 unit = 2 real metres); src/data.js already holds them that way.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildings, roads, lawns, treeSpecies, groundTex, BOUNDS } from './data.js?v=261228221421';
-import { trees, FORECOURT } from './art.js?v=261228221421';
-import { pointInPoly } from './util.js?v=261228221421';
-import { loadGround } from './ground.js?v=261228221421';
-import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=261228221421';
-import { buildBuildings } from './buildings.js?v=261228221421';
-import { buildProps } from './props.js?v=261228221421';
-import { buildLabels } from './labels.js?v=261228221421';
-import { fluff, blossoms, leafMaterial, farCrown, seeThrough } from './foliage.js?v=261228221421';
-import { buildGrass } from './grass.js?v=261228221421';
-import { LEAF } from './foliage.js?v=261228221421';
-import { isTouch } from './controls.js?v=261228221421';
-import { loadModel, modelParts } from './models.js?v=261228221421';
+import { buildings, roads, lawns, treeSpecies, groundTex, BOUNDS } from './data.js?v=261228224209';
+import { trees, FORECOURT } from './art.js?v=261228224209';
+import { pointInPoly } from './util.js?v=261228224209';
+import { loadGround } from './ground.js?v=261228224209';
+import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=261228224209';
+import { buildBuildings } from './buildings.js?v=261228224209';
+import { buildProps } from './props.js?v=261228224209';
+import { buildLabels } from './labels.js?v=261228224209';
+import { fluff, blossoms, leafMaterial, farCrown, seeThrough } from './foliage.js?v=261228224209';
+import { buildGreens } from './greens.js?v=261228224209';
+import { buildNightLights } from './heritage.js?v=261228224209';
+import { buildGrass } from './grass.js?v=261228224209';
+import { LEAF } from './foliage.js?v=261228224209';
+import { isTouch } from './controls.js?v=261228224209';
+import { loadModel, modelParts } from './models.js?v=261228224209';
 
 export const COLORS = {
   grass: '#98c662', grassEdge: '#8cba50', lawn: '#a9d372', dirt: '#c9a777', play: '#e6c995', clay: '#e2b45a',
@@ -138,13 +140,14 @@ const SPECIES = {
   tala:       { m: 'tree_tala', k: 0.8, leaf: '#3d6832', bark: '#3f3a35' },
   coconut:    { m: 'palm', k: 1.05, leaf: '#4f8036', bark: '#7a6650' },
   pine:       { m: 'tree_pine', k: 1, leaf: '#2b4d38', bark: '#5a4a3e' },
+  bare:       { m: 'tree_bare', k: 1, leaf: '#5f7a3a', bark: '#5a4a42' },
   fig:        { m: 'tree_fig', k: 1, leaf: '#2f5530', bark: '#6d6052' },
   bamboo:     { m: 'bamboo', k: 0.8, leaf: '#5a8837', bark: '#9aa84f' },
 };
 // each model's crown radius and full height (model units), to size a model to a tree's real crown
 const MODEL_R = { tree_rain: [3.9, 7.0], tree_gulmohar: [3.9, 6.1], tree_dome: [3.2, 7.1], tree_ashoka: [1.25, 8.4], tree_tall: [2.75, 11.1],
-  tree_open: [2.15, 5.3], tree_banyan: [6.9, 8.2], tree_kadamba: [2.95, 9.5], tree_tala: [1.8, 10.5], tree_pine: [1.3, 15], tree_fig: [4.0, 6.6], bamboo: [2.85, 6.7], palm: [2.15, 6.0] };
-const MAX_H = { pine: 19, fig: 8.5, ashoka: 6.5, tala: 8, coconut: 7, bamboo: 6, eucalyptus: 10.5, silveroak: 9.5, kadamba: 9 };   // tallest (game units)
+  tree_open: [2.15, 5.3], tree_banyan: [6.9, 8.2], tree_kadamba: [2.95, 9.5], tree_tala: [1.8, 10.5], tree_pine: [1.3, 15], tree_fig: [4.0, 6.6], tree_bare: [2.9, 3.6], bamboo: [2.85, 6.7], palm: [2.15, 6.0] };
+const MAX_H = { pine: 19, fig: 8.5, bare: 6.6, rain: 12.5, mahogany: 11.5, ashoka: 6.5, tala: 8, coconut: 7, bamboo: 6, eucalyptus: 10.5, silveroak: 9.5, kadamba: 9 };   // tallest (game units)
 // Bengaluru is green all year, so the campus is too. Only ?month=4 (say) shows what flowers in that month.
 const MONTH = (() => { const q = /[?&]month=(\d+)/.exec(location.search); return q ? (Number(q[1]) + 11) % 12 : -1; })();
 function bloomOf(sp) {   // 0 (not flowering) .. 1 (peak); the first and last months are half
@@ -318,7 +321,7 @@ function buildTrees(root) {
     far.count = j; far.instanceMatrix.needsUpdate = true; if (far.instanceColor) far.instanceColor.needsUpdate = true;
   }
   const farR = trees.map((t) => Math.max(1.2, t[2] * 0.9));
-  const farHigh = farCrown(isTouch ? 1 : 2), farLow = farCrown(0); let farMax = 0;
+  const farHigh = farCrown(isTouch ? 3 : 6), farLow = farCrown(3); let farMax = 0;
   const far = new THREE.InstancedMesh(farHigh, leafMaterial({ cards: false, windUniform: WIND }), trees.length);
   far.count = 0; far.frustumCulled = false; far.receiveShadow = false; far.castShadow = false;
   far.setColorAt(0, new THREE.Color());
@@ -374,7 +377,7 @@ function buildPetals(root, trees) {
 
 // ---------------------------------------------------------------- sky + clouds
 export const SKY = { paint: null };
-const SUN_DIR = new THREE.Vector3(-46, 54, -46).normalize();   // same as SUN_OFFSET in src/main.js
+const SUN_DIR = new THREE.Vector3(-52, 50, -42).normalize();   // same as SUN_OFFSET in src/main.js
 function buildSky(scene) {
   const U = { top: { value: new THREE.Color('#5fb4ea') }, hor: { value: new THREE.Color('#fbeedd') }, haze: { value: new THREE.Color('#eee3cd') },
     sun: { value: new THREE.Color('#ffd9a6') }, dir: { value: SUN_DIR }, night: { value: 0 } };
@@ -439,6 +442,7 @@ export function buildWorld(scene) {
   root.add(b.group, b.lodGroup);
 
   const grass = buildGrass(root, painted);
+  const greens = buildGreens(root, WIND), nightLights = buildNightLights(root);
   const props = buildProps(root);
   const { shedding, colliders: treeColliders, update: updateTrees } = buildTrees(root);
   const updatePetals = buildPetals(root, shedding);
@@ -461,7 +465,7 @@ export function buildWorld(scene) {
     update(dt, time, px, pz, cam, labelRange = 1, eye = { horizon: 0, eyeY: 1 }) {
       WIND.value = time; updatePetals(dt, time); updateSky(dt, cam, !!cam && cam.y > 66 + eye.eyeY); b.update(dt, time);
       const reach = Math.max(labelRange, 1 + eye.horizon * (eye.touch ? 0.35 : 0.9));
-      b.setNear(px, pz, reach); props.update(px, pz, labelRange);
+      b.setNear(px, pz, reach); props.update(px, pz, labelRange); greens.update(px, pz); nightLights();
       if (cam) updateTrees(cam, px, pz, dt, eye);
       grass.update(time, px, pz, eye.reach || 60, eye.onGround, eye.px || 600, 0.35 + 0.65 * LEAF.light.value);
       return updateLabels(px, pz, labelRange, 1 - 0.62 * eye.horizon, cam);

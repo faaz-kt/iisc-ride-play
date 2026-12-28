@@ -2,20 +2,21 @@
 // button cycles Live -> Day -> Sunset -> Night. ?time=21 in the address sets a fixed hour.
 // At night: dark blue sky, moonlight, the street lamps glow with pools of light, windows light up.
 import * as THREE from 'three';
-import { NIGHT } from './buildings.js?v=261228221421';
-import { LEAF } from './foliage.js?v=261228221421';
-import { SKY } from './world.js?v=261228221421';
+import { setHeritageNight } from './heritage.js?v=261228224209';
+import { NIGHT } from './buildings.js?v=261228224209';
+import { LEAF } from './foliage.js?v=261228224209';
+import { SKY } from './world.js?v=261228224209';
 
 const KEYS = [   // hour, sky top, horizon, fog, hemisphere sky, hemi ground, hemi k, sun colour, sun k, exposure, night
-  [0, '#0b1630', '#1c2a4a', '#1e2b48', '#5d78b8', '#2a2a36', 1.1, '#a9c0ff', 1.0, 1.2, 1],
-  [5.2, '#0f1d3d', '#2a3557', '#273352', '#5d78b8', '#2a2a36', 1.1, '#a9c0ff', 1.0, 1.2, 1],
+  [0, '#0b1630', '#1c2a4a', '#1e2b48', '#5670b6', '#2a2a36', 0.8, '#a9c0ff', 0.85, 1.2, 1],
+  [5.2, '#0f1d3d', '#2a3557', '#273352', '#5670b6', '#2a2a36', 0.8, '#a9c0ff', 0.85, 1.2, 1],
   [6.2, '#5a7fb8', '#ffb98a', '#e8b493', '#9fb4d6', '#6a5a44', 0.6, '#ffb070', 1.6, 1.0, 0.45],
-  [7.5, '#58b6f2', '#fdeedd', '#f3e4dc', '#bcc4f7', '#d3a78a', 1.7, '#ffe8ca', 2.7, 1.05, 0],
-  [16.5, '#58b6f2', '#fdeedd', '#f3e4dc', '#bcc4f7', '#d3a78a', 1.7, '#ffe8ca', 2.7, 1.05, 0],
+  [7.5, '#58b6f2', '#fdeedd', '#f3e4dc', '#aebafc', '#cf9f86', 1.45, '#ffe8cb', 3.3, 1.05, 0],
+  [16.5, '#58b6f2', '#fdeedd', '#f3e4dc', '#aebafc', '#cf9f86', 1.45, '#ffe8cb', 3.3, 1.05, 0],
   [17.9, '#6f86e0', '#ffb48a', '#ffbfa0', '#a59cf0', '#b0685a', 1.45, '#ff9a55', 2.5, 1.05, 0.2],
   [18.7, '#4a4fae', '#ff8f7a', '#b06f8e', '#7f72e0', '#6a4060', 1.4, '#ff7a55', 1.5, 1.1, 0.7],
-  [19.6, '#0f1d3d', '#2a3557', '#273352', '#5d78b8', '#2a2a36', 1.1, '#a9c0ff', 1.0, 1.2, 1],
-  [24, '#0b1630', '#1c2a4a', '#1e2b48', '#5d78b8', '#2a2a36', 1.1, '#a9c0ff', 1.0, 1.2, 1],
+  [19.6, '#0f1d3d', '#2a3557', '#273352', '#5670b6', '#2a2a36', 0.8, '#a9c0ff', 0.85, 1.2, 1],
+  [24, '#0b1630', '#1c2a4a', '#1e2b48', '#5670b6', '#2a2a36', 0.8, '#a9c0ff', 0.85, 1.2, 1],
 ];
 const MODES = [['Live', null], ['Day', 11], ['Sunset', 18.3], ['Night', 21.5]];
 const ICON = { Live: '🕒', Day: '☀️', Sunset: '🌇', Night: '🌙' };
@@ -58,10 +59,10 @@ export function buildDayNight({ scene, renderer, hemi, sun }) {
     sun.color.set(mix(A[7], B[7], t)); sun.intensity = A[8] + (B[8] - A[8]) * t;
     renderer.toneMappingExposure = A[9] + (B[9] - A[9]) * t;
     const k = A[10] + (B[10] - A[10]) * t;
-    NIGHT.set(k); LEAF.light.value = 1 - k * 0.8;
+    NIGHT.set(k); setHeritageNight(Math.max(0, (k - 0.25) / 0.75)); LEAF.light.value = 1 - k * 0.8;
     // windows of the Blender-made buildings: their glass materials (named by colour: dark blue-grey) glow too
     if (!glassMats || glassAge++ > 20) { glassAge = 0; glassMats = new Set(); scene.traverse((o) => { if (o.isMesh && isGlass(o.material)) { glassMats.add(o.material); if (!o.material.userData.sky) { o.material.userData.sky = true; o.material.color.lerp(new THREE.Color('#6f93c4'), 0.55); } } }); }
-    for (const m of glassMats) { m.emissive.set('#ffc46e'); m.emissiveIntensity = k * 0.85; }
+    for (const m of glassMats) { m.emissive.set('#ffc46e'); m.emissiveIntensity = k * (m.name === 'mb_glass' ? 0.02 : 0.85); }   // the Main Building's rooms are dark at night
     document.body.classList.toggle('night', k > 0.5);
   }
   return function update(dt) {

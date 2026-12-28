@@ -1,8 +1,8 @@
 // Floating name boards over every named building. They fade in as the cycle comes close and
 // fade out again when it rides away, so the map never looks cluttered.
 import * as THREE from 'three';
-import { FONT, centroid } from './kit.js?v=261228221421';
-import { pointInPoly, nearestOnPoly } from './util.js?v=261228221421';
+import { FONT, centroid } from './kit.js?v=261228224209';
+import { pointInPoly, nearestOnPoly } from './util.js?v=261228224209';
 
 const SHOW = 26, HIDE = 38;      // fully visible inside SHOW units, gone beyond HIDE
 
