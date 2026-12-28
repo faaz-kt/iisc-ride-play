@@ -3,26 +3,8 @@
 // so the whole campus has grass while only one patch is ever drawn. Each blade takes the colour of the ground it
 // stands on, so grass and ground melt together.
 import * as THREE from 'three';
-import { groundTex, roads, buildings } from './data.js?v=261228212922';
-import { isTouch } from './controls.js?v=261228212922';
-
-// ground colour in rgb, how grassy it is in alpha (0 on roads, paths, buildings and bare earth)
-function paintMask(img) {
-  const [x0, z0, x1, z1] = groundTex.bounds, k = isTouch ? 1 : 2, W = Math.round((x1 - x0) * k), H = Math.round((z1 - z0) * k);
-  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c.getContext('2d', { willReadFrequently: true }); };
-  const a = mk(); a.drawImage(img, 0, 0, W, H);
-  const b = mk(); b.fillStyle = '#fff'; b.fillRect(0, 0, W, H);
-  b.setTransform(k, 0, 0, k, -x0 * k, -z0 * k); b.strokeStyle = b.fillStyle = '#000'; b.lineCap = b.lineJoin = 'round';
-  for (const r of roads) { b.lineWidth = r.w + (r.kind === 'foot' ? 0.5 : 1.1); b.beginPath(); r.pts.forEach(([x, z], i) => (i ? b.lineTo(x, z) : b.moveTo(x, z))); b.stroke(); }
-  b.lineWidth = 1.2; for (const bl of buildings) { b.beginPath(); bl.poly.forEach(([x, z], i) => (i ? b.lineTo(x, z) : b.moveTo(x, z))); b.closePath(); b.fill(); b.stroke(); }
-  const A = a.getImageData(0, 0, W, H).data, B = b.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H * 4);
-  for (let i = 0; i < out.length; i += 4) {
-    const r = A[i], g = A[i + 1], bb = A[i + 2], green = Math.max(0, Math.min(1, (g - Math.max(r, bb) - 6) / 26));
-    out[i] = r; out[i + 1] = g; out[i + 2] = bb; out[i + 3] = green * B[i];
-  }
-  const t = new THREE.DataTexture(out, W, H); t.magFilter = t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true;
-  return t;
-}
+import { groundTex } from './data.js?v=261228214726';
+import { isTouch } from './controls.js?v=261228214726';
 
 const HEAD = `
   uniform sampler2D uMask; uniform vec4 uBounds; uniform vec2 uCenter; uniform float uSize, uGrow, uTime; uniform vec3 uRider;
@@ -32,7 +14,8 @@ const HEAD = `
   vec4 groundAt(vec2 w){ vec4 m = texture2D(uMask, (w - uBounds.xy) / (uBounds.zw - uBounds.xy)); m.rgb = pow(m.rgb, vec3(2.2)); return m; }
 `;
 
-export function buildGrass(root) {
+// ground: a promise of { mask } from src/ground.js (ground colour in rgb, how grassy it is in alpha)
+export function buildGrass(root, ground) {
   if (!groundTex) return { update() {} };
   const U = { uMask: { value: null }, uBounds: { value: new THREE.Vector4(...groundTex.bounds) }, uCenter: { value: new THREE.Vector2() }, uSize: { value: 60 }, uGrow: { value: 1 }, uTime: { value: 0 }, uRider: { value: new THREE.Vector3() } };
   const N = isTouch ? 26000 : 95000, side = Math.ceil(Math.sqrt(N)), P = [], S = [], C = [];
@@ -91,7 +74,7 @@ export function buildGrass(root) {
       }` });
   const fl = new THREE.Points(fg, fm); fl.frustumCulled = false; fl.visible = false; root.add(fl);
 
-  new THREE.ImageLoader().load(groundTex.url, (img) => { U.uMask.value = paintMask(img); blades.visible = fl.visible = true; });
+  ground.then((g) => { if (!g) return; U.uMask.value = g.mask; blades.visible = fl.visible = true; });
   return {
     // x, z: what the camera is centred on; reach: how wide the patch must be; rider: is the cycle on the grass here
     update(time, x, z, reach, riderOn, px, light) {

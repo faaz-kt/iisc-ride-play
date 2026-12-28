@@ -2,10 +2,10 @@
 // traffic cones, blue campus bins and crates. A small home-made rigid-body sim: each thing is a box
 // (or a squat cylinder treated as a box) that slides, tumbles, bounces and settles on its faces.
 import * as THREE from 'three';
-import { mat, shadowed } from './kit.js?v=261228212922';
-import { loadModel, findNode } from './models.js?v=261228212922';
-import { g, points, BOUNDARY } from './data.js?v=261228212922';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261228212922';
+import { mat, shadowed } from './kit.js?v=261228214726';
+import { loadModel, findNode } from './models.js?v=261228214726';
+import { g, points, BOUNDARY } from './data.js?v=261228214726';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261228214726';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const GRAV = 22;
@@ -88,10 +88,6 @@ export function buildKnockables(scene, colliders, fx) {
 
   // ---- where things stand ----
   const [sx, sz] = g(231, 262);                        // start, on Amra Marg
-  const cones = [];
-  for (let i = 0; i < 7; i++) cones.push([sx + 7 + i * 2.2, sz + (i % 2 ? 1.2 : -1.2), 0]);   // slalom east of the start
-  for (const [px, pz] of [[sx - 9, sz + 4], [sx - 10.5, sz + 4.6], [sx - 9.7, sz + 5.6]]) cones.push([px, pz, 0.3]);
-  add(proceduralCone, cones, 0.6, 'cone', 1.7);
   const bins = [];
   for (const name of ['Parking near Nesara', 'Juice Centre', 'Kabini front', 'Sarvam', 'Parking near Library', 'Bus stop']) {
     const p = points[name]; if (p) bins.push([p[0] + 1.6, p[1] + 1.3, 0]);

@@ -3,19 +3,21 @@
 // Everything is in GAME UNITS (1 unit = 2 real metres); src/data.js already holds them that way.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildings, roads, lawns, trees, treeSpecies, groundTex, BOUNDS } from './data.js?v=261228212922';
-import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=261228212922';
-import { buildBuildings } from './buildings.js?v=261228212922';
-import { buildProps } from './props.js?v=261228212922';
-import { buildLabels } from './labels.js?v=261228212922';
-import { fluff, blossoms, leafMaterial, farCrown } from './foliage.js?v=261228212922';
-import { buildGrass } from './grass.js?v=261228212922';
-import { LEAF } from './foliage.js?v=261228212922';
-import { isTouch } from './controls.js?v=261228212922';
-import { loadModel, modelParts } from './models.js?v=261228212922';
+import { buildings, roads, lawns, treeSpecies, groundTex, BOUNDS } from './data.js?v=261228214726';
+import { trees } from './art.js?v=261228214726';
+import { loadGround } from './ground.js?v=261228214726';
+import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=261228214726';
+import { buildBuildings } from './buildings.js?v=261228214726';
+import { buildProps } from './props.js?v=261228214726';
+import { buildLabels } from './labels.js?v=261228214726';
+import { fluff, blossoms, leafMaterial, farCrown } from './foliage.js?v=261228214726';
+import { buildGrass } from './grass.js?v=261228214726';
+import { LEAF } from './foliage.js?v=261228214726';
+import { isTouch } from './controls.js?v=261228214726';
+import { loadModel, modelParts } from './models.js?v=261228214726';
 
 export const COLORS = {
-  grass: '#98c662', grassEdge: '#8bba57', lawn: '#a9d372', dirt: '#c9a777', play: '#e6c995', clay: '#e2b45a',
+  grass: '#98c662', grassEdge: '#8cba50', lawn: '#a9d372', dirt: '#c9a777', play: '#e6c995', clay: '#e2b45a',
   road: '#958f93', roadEdge: '#f3e6d2', foot: '#c98468', highway: '#7a7482', dash: '#fbf6e9', paved: '#cdc5b6', slabs: '#8f897c',
 };
 
@@ -43,7 +45,7 @@ function ribbon(pts, w, y) {
   return mergeGeometries(parts);
 }
 
-function ground(root) {
+function ground(root, painted) {
   // plain grass to the horizon; the campus itself is the painted ground below
   const [bx0, bz0, bx1, bz1] = BOUNDS;
   const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, R = Math.hypot(bx1 - bx0, bz1 - bz0) / 2 + 600;
@@ -56,9 +58,9 @@ function ground(root) {
     const [x0, z0, x1, z1] = groundTex.bounds;
     const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, 1, 1);
     geo.rotateX(-Math.PI / 2); geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
-    new THREE.TextureLoader().load(groundTex.url, (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+    painted.then((g) => {
+      if (!g) return;
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: g.map }));
       m.position.y = 0.012; m.receiveShadow = true; root.add(m);
     });
   }
@@ -72,21 +74,12 @@ function ground(root) {
 }
 
 function roadNetwork(root) {
-  const kerbGeo = [], roadGeo = [], hwGeo = [], footGeo = [], dashes = [], edges = [];
+  const kerbGeo = [], roadGeo = [], hwGeo = [], footGeo = [], dashes = [];
   for (const r of roads) {
     if (r.kind === 'foot') { footGeo.push(ribbon(r.pts, r.w, 0.05)); continue; }
     if (r.kind === 'highway') { hwGeo.push(ribbon(r.pts, r.w, 0.03)); continue; }
     kerbGeo.push(ribbon(r.pts, r.w + 0.5, 0.035));
     roadGeo.push(ribbon(r.pts, r.w, 0.045));
-    // white edge lines along both sides, as on the campus roads (walk video Oct 2025); left off near the ends
-    for (let i = 0; i < r.pts.length - 1; i++) {
-      const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1];
-      const len = Math.hypot(bx - ax, bz - az);
-      const t0 = i === 0 ? 1.6 : 0, t1 = i === r.pts.length - 2 ? 1.6 : 0, l = len - t0 - t1;
-      if (l < 0.6) continue;
-      const ux = (bx - ax) / len, uz = (bz - az) / len, off = r.w / 2 - 0.22, mid = t0 + l / 2;
-      for (const sd of [-1, 1]) edges.push([ax + ux * mid - uz * off * sd, az + uz * mid + ux * off * sd, -Math.atan2(bz - az, bx - ax), l]);
-    }
     if (r.kind === 'main') {
       for (let i = 0; i < r.pts.length - 1; i++) {
         const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1];
@@ -100,9 +93,6 @@ function roadNetwork(root) {
   const dashMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.4, 0.16).rotateX(-Math.PI / 2), flatMat(COLORS.dash, 6), dashes.length);
   dashes.forEach(([x, z, a], i) => { _q.setFromAxisAngle(UP, a); _m4.compose(_p.set(x, 0.055, z), _q, _s.set(1, 1, 1)); dashMesh.setMatrixAt(i, _m4); });
   dashMesh.receiveShadow = true; root.add(dashMesh);
-  const edgeMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 0.1).rotateX(-Math.PI / 2), flatMat(COLORS.dash, 6), edges.length);
-  edges.forEach(([x, z, a, l], i) => { _q.setFromAxisAngle(UP, a); _m4.compose(_p.set(x, 0.054, z), _q, _s.set(l, 1, 1)); edgeMesh.setMatrixAt(i, _m4); });
-  edgeMesh.receiveShadow = true; root.add(edgeMesh);
 }
 
 // ---------------------------------------------------------------- trees + petals
@@ -133,12 +123,13 @@ const SPECIES = {
   parkia:     { m: 'tree_rain', k: 0.62, sy: 1.3, leaf: '#41712f', bark: '#6a5a4a' },
   tala:       { m: 'tree_tala', k: 0.8, leaf: '#3d6832', bark: '#3f3a35' },
   coconut:    { m: 'palm', k: 1.05, leaf: '#4f8036', bark: '#7a6650' },
+  pine:       { m: 'tree_pine', k: 1, leaf: '#2f5a3a', bark: '#4f4136' },
   bamboo:     { m: 'bamboo', k: 0.8, leaf: '#5a8837', bark: '#9aa84f' },
 };
 // each model's crown radius and full height (model units), to size a model to a tree's real crown
-const MODEL_R = { tree_rain: [4.1, 7.4], tree_gulmohar: [3.9, 6.1], tree_dome: [3.2, 7.1], tree_ashoka: [1.25, 8.4], tree_tall: [2.75, 11.1],
-  tree_open: [2.15, 5.3], tree_banyan: [6.9, 8.2], tree_kadamba: [2.95, 9.5], tree_tala: [1.8, 10.5], bamboo: [2.85, 6.7], palm: [2.15, 6.0] };
-const MAX_H = { ashoka: 6.5, tala: 8, coconut: 7, bamboo: 6, eucalyptus: 10.5, silveroak: 9.5, kadamba: 9 };   // tallest (game units)
+const MODEL_R = { tree_rain: [3.9, 7.0], tree_gulmohar: [3.9, 6.1], tree_dome: [3.2, 7.1], tree_ashoka: [1.25, 8.4], tree_tall: [2.75, 11.1],
+  tree_open: [2.15, 5.3], tree_banyan: [6.9, 8.2], tree_kadamba: [2.95, 9.5], tree_tala: [1.8, 10.5], tree_pine: [1.2, 15], bamboo: [2.85, 6.7], palm: [2.15, 6.0] };
+const MAX_H = { pine: 15.5, ashoka: 6.5, tala: 8, coconut: 7, bamboo: 6, eucalyptus: 10.5, silveroak: 9.5, kadamba: 9 };   // tallest (game units)
 const EVER = !/[?&]month=/.test(location.search);
 const MONTH = (() => { const q = /[?&]month=(\d+)/.exec(location.search); return q ? (Number(q[1]) + 11) % 12 : new Date().getMonth(); })();
 function bloomOf(sp) {   // 0 (not flowering) .. 1 (peak); the first and last months are half
@@ -150,7 +141,7 @@ function bloomOf(sp) {   // 0 (not flowering) .. 1 (peak); the first and last mo
 
 // how each crown is made leafy: card size (model units), how densely, how round (see src/foliage.js)
 const FLUFF = {
-  tree_rain: { size: 1.35, cover: 2.1, round: 0.4 }, tree_gulmohar: { size: 1.1, cover: 2.1, round: 0.35 }, tree_dome: { size: 1.15, cover: 2.1, round: 0.5 },
+  tree_rain: { size: 0.95, cover: 2.0, round: 0.35 }, tree_gulmohar: { size: 1.1, cover: 2.1, round: 0.35 }, tree_dome: { size: 1.15, cover: 2.1, round: 0.5 },
   tree_open: { size: 0.85, cover: 2.1, round: 0.35 }, tree_banyan: { size: 1.7, cover: 2.1, round: 0.35 }, tree_kadamba: { size: 1.1, cover: 2.1, round: 0.4 },
   tree_tall: { size: 0.95, cover: 2.1, round: 0.35 }, tree_ashoka: { size: 0.7, cover: 2.1, round: 0.55 },
 };
@@ -391,7 +382,7 @@ function buildPetals(root, trees) {
 
 // ---------------------------------------------------------------- sky + clouds
 export const SKY = { paint: null };
-const SUN_DIR = new THREE.Vector3(-58, 58, -16).normalize();   // same as SUN_OFFSET in src/main.js
+const SUN_DIR = new THREE.Vector3(-46, 54, -46).normalize();   // same as SUN_OFFSET in src/main.js
 function buildSky(scene) {
   const U = { top: { value: new THREE.Color('#5fb4ea') }, hor: { value: new THREE.Color('#fbeedd') }, haze: { value: new THREE.Color('#eee3cd') },
     sun: { value: new THREE.Color('#ffd9a6') }, dir: { value: SUN_DIR }, night: { value: 0 } };
@@ -443,7 +434,8 @@ function buildSky(scene) {
 export function buildWorld(scene) {
   const root = new THREE.Group();
   scene.add(root);
-  ground(root);
+  const painted = loadGround();
+  ground(root, painted);
   roadNetwork(root);
 
   // soft dark ring at the foot of every building (contact shadow)
@@ -454,7 +446,7 @@ export function buildWorld(scene) {
   const b = buildBuildings(buildings);
   root.add(b.group, b.lodGroup);
 
-  const grass = buildGrass(root);
+  const grass = buildGrass(root, painted);
   const props = buildProps(root);
   const { shedding, colliders: treeColliders, update: updateTrees } = buildTrees(root);
   const updatePetals = buildPetals(root, shedding);

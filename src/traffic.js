@@ -4,8 +4,8 @@
 // there, or makes a U-turn. Each kind is one instanced mesh, so traffic costs two draw calls.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { roads } from './data.js?v=261228212922';
-import { isTouch } from './controls.js?v=261228212922';
+import { roads } from './data.js?v=261228214726';
+import { isTouch } from './controls.js?v=261228214726';
 
 const N = isTouch ? 4 : 7, MAX = isTouch ? 10 : 22, R_KEEP0 = 115, R_SPAWN0 = 85;
 let R_KEEP = R_KEEP0, R_SPAWN = R_SPAWN0;

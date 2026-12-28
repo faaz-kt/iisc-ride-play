@@ -1,21 +1,21 @@
 // IISc Ride: entry point. Sets up the renderer, camera, light, world and cycle, then runs the game loop.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=261228212922';
-import { buildKnockables } from './knock.js?v=261228212922';
-import { buildFx } from './fx.js?v=261228212922';
-import { LEAF } from './foliage.js?v=261228212922';
-import { NIGHT } from './buildings.js?v=261228212922';
-import { Cycle } from './cycle.js?v=261228212922';
-import { Bird } from './bird.js?v=261228212922';
-import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=261228212922';
-import { g, roads, buildings, BOUNDS } from './data.js?v=261228212922';
-import { centroid } from './kit.js?v=261228212922';
-import { buildMinimap } from './minimap.js?v=261228212922';
-import { buildTraffic } from './traffic.js?v=261228212922';
-import { buildLife } from './life.js?v=261228212922';
-import { buildDayNight } from './daynight.js?v=261228212922';
-import { buildSound } from './sound.js?v=261228212922';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261228212922';
+import { buildWorld } from './world.js?v=261228214726';
+import { buildKnockables } from './knock.js?v=261228214726';
+import { buildFx } from './fx.js?v=261228214726';
+import { LEAF } from './foliage.js?v=261228214726';
+import { NIGHT } from './buildings.js?v=261228214726';
+import { Cycle } from './cycle.js?v=261228214726';
+import { Bird } from './bird.js?v=261228214726';
+import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=261228214726';
+import { g, roads, buildings, BOUNDS } from './data.js?v=261228214726';
+import { centroid } from './kit.js?v=261228214726';
+import { buildMinimap } from './minimap.js?v=261228214726';
+import { buildTraffic } from './traffic.js?v=261228214726';
+import { buildLife } from './life.js?v=261228214726';
+import { buildDayNight } from './daynight.js?v=261228214726';
+import { buildSound } from './sound.js?v=261228214726';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261228214726';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -62,7 +62,7 @@ Object.assign(sun.shadow.camera, { left: -SB, right: SB, top: SB, bottom: -SB, n
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
-const SUN_OFFSET = new THREE.Vector3(-58, 58, -16);   // from the left and a little behind the default (south-facing) view, so we see the lit side
+const SUN_OFFSET = new THREE.Vector3(-46, 54, -46);   // from the left and a little behind the default (south-facing) view, so we see the lit side
 
 // loading bar: each step lets the page paint, so the bar moves while the campus is built
 const loadBar = document.getElementById('load-fill'), loadMsg = document.getElementById('intro-status');
@@ -94,8 +94,8 @@ cycle.reset(START.x, START.z, START.h);
 // ---- camera: fixed angle like a toy diorama; Q / E (or the view button) turns it ----
 let camYaw = Math.PI;          // camera sits north of the cycle, looking south
 let camYawTarget = camYaw;
-let introT = 1;
-let zoom = 0.52;   // a bit closer than before, so the toy cycle reads well (wheel or pinch to zoom)
+let introT = 0;   // 0: the opening postcard of the Main Building, 1: riding (the camera glides from one to the other)
+let zoom = 0.48;   // a bit closer than before, so the toy cycle reads well (wheel or pinch to zoom)
 const camTarget = new THREE.Vector3(START.x, 0, START.z);
 const zoomLimits = () => (exploring ? [0.5, 4] : view === 'toy' ? [0.2, 1.8] : [0.3, 1.6]);
 function setZoom(z) { const [a, b] = zoomLimits(); zoom = THREE.MathUtils.clamp(z, a, b); }
@@ -106,13 +106,12 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyB') ringBell();
   if (e.repeat) return;
   if (e.code === 'KeyV') nextView();
-  if (e.code === 'KeyF') setView(view === 'bird' ? lastRide : 'bird');
 });
 
 // ---- views. Toy: the diorama from above (the default). Follow: right behind the cycle. Eyes: from the rider's
 // head. Kite: you leave the cycle and fly over the campus as a bird. V or the View button changes it, F flies.
 // In every one of them, dragging on the right side of the screen (or with the right mouse button) looks around.
-const TOY_PITCH = 0.855;
+const TOY_PITCH = 0.5;
 const VIEWS = {
   toy: { name: 'Toy view', pitch: TOY_PITCH, lo: 0.1, hi: 1.5 },
   follow: { name: 'Behind the cycle', pitch: 0.3, lo: 0.04, hi: 1.3 },
@@ -140,13 +139,11 @@ function setView(v, say = true) {
   input.car = v === 'follow' || v === 'eyes';
   camera.near = v === 'eyes' ? 0.12 : v === 'toy' ? 0.5 : 0.25; camera.fov = v === 'eyes' ? 62 : v === 'toy' ? 42 : 52; camera.updateProjectionMatrix();
   document.body.classList.toggle('flying', v === 'bird');
-  flyBtn.textContent = v === 'bird' ? '🚲 Land' : '🦅 Fly';
-  document.getElementById('bell').textContent = v === 'bird' ? '🔊' : '🔔';
   if (say) showToast(VIEWS[v].name);
 }
-const nextView = () => setView(view === 'bird' ? lastRide : { toy: 'follow', follow: 'eyes', eyes: 'toy' }[view]);
+const nextView = () => setView({ toy: 'follow', follow: 'eyes', eyes: 'toy' }[view]);
 
-const _look = new THREE.Vector3(), _aim = new THREE.Vector3();
+const _look = new THREE.Vector3(), _aim = new THREE.Vector3(), _card = new THREE.PerspectiveCamera();
 let camDist = 0;
 function placeCamera(dt) {
   const V = exploring ? VIEWS.toy : VIEWS[view];
@@ -180,10 +177,9 @@ function placeCamera(dt) {
   camTarget.lerp(_aim, Math.min(1, dt * stiff));
 
   const portrait = camera.aspect < 1 ? (lowView() ? 1.2 : 1.35) : 1;
-  if (introT < 1) introT = Math.min(1, introT + dt / 2.2);
-  const swoop = 1 + 2.4 * Math.pow(1 - introT, 3);
-  D *= portrait * swoop; camDist = D;
-  const pitch = Math.min(1.52, camPitch + (swoop - 1) * 0.1), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  if (started && introT < 1) introT = Math.min(1, introT + dt / 2.8);
+  D *= portrait; camDist = D;
+  const pitch = Math.min(1.52, camPitch), cp = Math.cos(pitch), sp = Math.sin(pitch);
   const sx = Math.sin(camYaw), sz = Math.cos(camYaw);
   if (view === 'eyes' && !exploring) {
     camera.position.copy(camTarget);
@@ -197,14 +193,22 @@ function placeCamera(dt) {
     camera.lookAt(_look);
     if (flying()) camera.rotateZ(bird.bank * 0.1);
   }
+  // the opening picture: the whole Main Building and its tower, the memorial, and the rider waiting on Amra Marg
+  const card = introT < 1 ? 1 - introT * introT * (3 - 2 * introT) : 0;
+  if (card > 0) {
+    const tall = camera.aspect < 1;
+    _card.position.set(tall ? 113 : 106.5, tall ? 5 : 3.6, tall ? -93 : -79); _card.up.set(0, 1, 0); _card.lookAt(tall ? 116.5 : 115.2, tall ? 10 : 9.2, -28);
+    camera.position.lerp(_card.position, card); camera.quaternion.slerp(_card.quaternion, card);
+  }
   const far = Math.max(1, exploring || view === 'toy' ? zoom : 1);
   const high = flying() ? 1 + bird.pos.y / 45 : 1;
   scene.fog.near = (lowView() ? 60 : 110) * far * high; scene.fog.far = 270 * far * high;
-  const sb = (exploring || view === 'toy' ? SB * Math.max(1, zoom * 0.85) : flying() ? 60 : 42);
+  const sb = card > 0.02 ? 58 : (exploring || view === 'toy' ? SB * Math.max(1, zoom * 0.85) : flying() ? 60 : 42);
   if (sun.shadow.camera.right !== sb) { Object.assign(sun.shadow.camera, { left: -sb, right: sb, top: sb, bottom: -sb, far: 240 + sb }); sun.shadow.camera.updateProjectionMatrix(); }
   // in the low views the shadows are kept in front of the camera, where you are looking
   const push = lowView() ? 18 : 0;
   sun.target.position.set(camTarget.x - sx * push, 0, camTarget.z - sz * push);
+  if (card > 0.02) sun.target.position.set(115, 0, -50);
   sun.position.copy(sun.target.position).add(SUN_OFFSET);
 }
 
@@ -308,14 +312,11 @@ setupTouch();
 const viewBtn = document.createElement('button');
 viewBtn.id = 'view'; viewBtn.textContent = '🎥'; viewBtn.setAttribute('aria-label', 'Change the view'); viewBtn.title = 'Change the view (V)';
 viewBtn.addEventListener('click', nextView);
-const flyBtn = document.createElement('button');
-flyBtn.id = 'fly'; flyBtn.textContent = '🦅 Fly'; flyBtn.setAttribute('aria-label', 'Fly over the campus as a bird'); flyBtn.title = 'Fly (F)';
-flyBtn.addEventListener('click', () => setView(view === 'bird' ? lastRide : 'bird'));
 // phones: the less used buttons live behind one, so the right side is free for looking around
 const moreBtn = document.createElement('button');
 moreBtn.id = 'more'; moreBtn.textContent = '⋯'; moreBtn.setAttribute('aria-label', 'More buttons');
 moreBtn.addEventListener('click', () => document.body.classList.toggle('moreopen'));
-document.body.append(viewBtn, flyBtn, moreBtn);
+document.body.append(viewBtn, moreBtn);
 function showToast(text, t = 1.6) { toast.textContent = text; toast.classList.add('on'); toastT = t; }
 
 let started = false;
@@ -323,8 +324,7 @@ const intro = document.getElementById('intro');
 const startBtn = document.getElementById('start');
 function start() {
   if (started || !window.__iiscRideReady) return;
-  started = true;
-  introT = 0;   // the camera swoops down from high above onto the cycle
+  started = true; document.body.classList.add('riding');
   intro.classList.add('gone');
   setTimeout(() => intro.remove(), 450);
 }
@@ -685,7 +685,8 @@ function frameInner() {
   else if (started && flying()) { bird.update(dt, inp); cycle.sync(); }
   else if (started) cycle.update(dt, inp, touring ? tourColliders : world.colliders, camYaw);
   else cycle.sync();
-  if (started && !flying()) knock.update(dt, cycle);
+  bird.soar(dt, 116.5, -24.5, 17, 27);   // one brahminy kite circles the tower
+  if (started) knock.update(dt, cycle);
   // dust from the back wheel when braking hard or skidding round a sharp turn
   if (started && !exploring && !flying()) {
     dustT -= dt;
@@ -702,12 +703,12 @@ function frameInner() {
   // people, dogs and vehicles: only when you are not on the road yourself (map view and flying)
   { const spread = exploring ? Math.max(1, zoom / 0.9) : flying() ? 1.5 : 1; updateLife(dt, time, fx, fz, out, spread); updateTraffic(started ? dt : 0, fx, fz, out, spread); }
   // how far things are drawn in full detail: further when the camera is low and sees the horizon
-  const horizon = exploring ? 0 : view === 'toy' ? THREE.MathUtils.clamp((0.6 - camPitch) / 0.35, 0, 1) : 1;
+  const horizon = introT < 1 ? 1 : exploring ? 0 : view === 'toy' ? THREE.MathUtils.clamp((0.6 - camPitch) / 0.35, 0, 1) : 1;
   showNear(world.update(dt, time, fx, fz, camera.position, exploring ? Math.max(1, zoom * 0.8) : 1, { horizon, eyeY: flying() ? bird.pos.y : 1, touch: isTouch,
-    reach: THREE.MathUtils.clamp(lowView() ? 90 : camDist * 2.6, 60, 400), onGround: !exploring && !flying(), px: innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) }));
+    reach: introT < 1 ? 120 : THREE.MathUtils.clamp(lowView() ? 90 : camDist * 2.6, 60, 400), onGround: !exploring && !flying(), px: innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) }));
   // the soft hole in the leaves around the rider
   { const p = _aim.set(fx, flying() ? bird.pos.y : 0.9, fz).project(camera), pr = renderer.getPixelRatio();
-    LEAF.see.value.set((p.x + 1) / 2 * innerWidth * pr, (p.y + 1) / 2 * innerHeight * pr, exploring || view === 'eyes' ? 0 : innerHeight * pr * (view === 'toy' ? 0.36 : 0.42), camera.position.distanceTo(camTarget) - 0.8); }
+    if (introT < 0.9) LEAF.see.value.z = 0; else LEAF.see.value.set((p.x + 1) / 2 * innerWidth * pr, (p.y + 1) / 2 * innerHeight * pr, exploring || view === 'eyes' ? 0 : innerHeight * pr * (view === 'toy' ? 0.36 : 0.42), camera.position.distanceTo(camTarget) - 0.8); }
   updateOcclusion();
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   if (snapWanted) { snapWanted = false; saveSnap(); }
