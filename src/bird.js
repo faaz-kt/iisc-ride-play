@@ -1,9 +1,9 @@
 // Fly over the campus as a brahminy kite (the chestnut-and-white bird that circles over Bengaluru).
 // Stick or A/D banks and turns, W / stick up climbs, S / stick down dives, brake (or Space) hangs on the wind.
 import * as THREE from 'three';
-import { mat } from './kit.js?v=261227211952';
-import { pointInPoly, clamp, audioCtx } from './util.js?v=261227211952';
-import { buildings, BOUNDS } from './data.js?v=261227211952';
+import { mat } from './kit.js?v=261228212922';
+import { pointInPoly, clamp, audioCtx } from './util.js?v=261228212922';
+import { buildings, BOUNDS } from './data.js?v=261228212922';
 
 const C = { back: '#a4501f', belly: '#fff6e6', wing: '#b85c25', tip: '#3a2418', beak: '#f2b632', eye: '#1b1b22', leg: '#e8a22e' };
 const smooth = (color) => mat(color, { flatShading: false, roughness: 0.75 });

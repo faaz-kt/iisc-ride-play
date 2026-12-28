@@ -1,20 +1,21 @@
 // IISc Ride: entry point. Sets up the renderer, camera, light, world and cycle, then runs the game loop.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=261227211952';
-import { buildKnockables } from './knock.js?v=261227211952';
-import { buildFx } from './fx.js?v=261227211952';
-import { NIGHT } from './buildings.js?v=261227211952';
-import { Cycle } from './cycle.js?v=261227211952';
-import { Bird } from './bird.js?v=261227211952';
-import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=261227211952';
-import { g, roads, buildings, BOUNDS } from './data.js?v=261227211952';
-import { centroid } from './kit.js?v=261227211952';
-import { buildMinimap } from './minimap.js?v=261227211952';
-import { buildTraffic } from './traffic.js?v=261227211952';
-import { buildLife } from './life.js?v=261227211952';
-import { buildDayNight } from './daynight.js?v=261227211952';
-import { buildSound } from './sound.js?v=261227211952';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261227211952';
+import { buildWorld } from './world.js?v=261228212922';
+import { buildKnockables } from './knock.js?v=261228212922';
+import { buildFx } from './fx.js?v=261228212922';
+import { LEAF } from './foliage.js?v=261228212922';
+import { NIGHT } from './buildings.js?v=261228212922';
+import { Cycle } from './cycle.js?v=261228212922';
+import { Bird } from './bird.js?v=261228212922';
+import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=261228212922';
+import { g, roads, buildings, BOUNDS } from './data.js?v=261228212922';
+import { centroid } from './kit.js?v=261228212922';
+import { buildMinimap } from './minimap.js?v=261228212922';
+import { buildTraffic } from './traffic.js?v=261228212922';
+import { buildLife } from './life.js?v=261228212922';
+import { buildDayNight } from './daynight.js?v=261228212922';
+import { buildSound } from './sound.js?v=261228212922';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261228212922';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -94,7 +95,7 @@ cycle.reset(START.x, START.z, START.h);
 let camYaw = Math.PI;          // camera sits north of the cycle, looking south
 let camYawTarget = camYaw;
 let introT = 1;
-let zoom = 0.62;   // a bit closer than before, so the toy cycle reads well (wheel or pinch to zoom)
+let zoom = 0.52;   // a bit closer than before, so the toy cycle reads well (wheel or pinch to zoom)
 const camTarget = new THREE.Vector3(START.x, 0, START.z);
 const zoomLimits = () => (exploring ? [0.5, 4] : view === 'toy' ? [0.2, 1.8] : [0.3, 1.6]);
 function setZoom(z) { const [a, b] = zoomLimits(); zoom = THREE.MathUtils.clamp(z, a, b); }
@@ -702,7 +703,11 @@ function frameInner() {
   { const spread = exploring ? Math.max(1, zoom / 0.9) : flying() ? 1.5 : 1; updateLife(dt, time, fx, fz, out, spread); updateTraffic(started ? dt : 0, fx, fz, out, spread); }
   // how far things are drawn in full detail: further when the camera is low and sees the horizon
   const horizon = exploring ? 0 : view === 'toy' ? THREE.MathUtils.clamp((0.6 - camPitch) / 0.35, 0, 1) : 1;
-  showNear(world.update(dt, time, fx, fz, camera.position, exploring ? Math.max(1, zoom * 0.8) : 1, { horizon, eyeY: flying() ? bird.pos.y : 1, touch: isTouch }));
+  showNear(world.update(dt, time, fx, fz, camera.position, exploring ? Math.max(1, zoom * 0.8) : 1, { horizon, eyeY: flying() ? bird.pos.y : 1, touch: isTouch,
+    reach: THREE.MathUtils.clamp(lowView() ? 90 : camDist * 2.6, 60, 400), onGround: !exploring && !flying(), px: innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) }));
+  // the soft hole in the leaves around the rider
+  { const p = _aim.set(fx, flying() ? bird.pos.y : 0.9, fz).project(camera), pr = renderer.getPixelRatio();
+    LEAF.see.value.set((p.x + 1) / 2 * innerWidth * pr, (p.y + 1) / 2 * innerHeight * pr, exploring || view === 'eyes' ? 0 : innerHeight * pr * (view === 'toy' ? 0.36 : 0.42), camera.position.distanceTo(camTarget) - 0.8); }
   updateOcclusion();
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   if (snapWanted) { snapWanted = false; saveSnap(); }

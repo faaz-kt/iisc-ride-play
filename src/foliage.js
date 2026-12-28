@@ -3,7 +3,7 @@
 // cut stone. Built once per tree model when it loads; every tree of that model shares the result.
 import * as THREE from 'three';
 
-export const LEAF = { light: { value: 1 } };   // how bright the day is (src/daynight.js), for light glowing through leaves
+export const LEAF = { light: { value: 1 }, see: { value: new THREE.Vector4(0, 0, 0, 0) } };   // how bright the day is (src/daynight.js), for light glowing through leaves
 
 // One picture for everything: left half a sprig of rounded leaves, right half plain white (for the solid inside).
 let _tex = null;
@@ -12,21 +12,18 @@ export function leafTexture() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(272, 0, 240, 256);
-  const leaf = (cx, cy, r, a, tone) => {
-    x.save(); x.translate(cx, cy); x.rotate(a);
-    x.fillStyle = `rgb(${tone},${tone},${tone})`;
-    x.beginPath(); x.moveTo(-r, 0); x.quadraticCurveTo(-r * 0.25, -r * 0.82, r, 0); x.quadraticCurveTo(-r * 0.25, r * 0.82, -r, 0); x.fill();
-    x.strokeStyle = 'rgba(0,0,0,0.10)'; x.lineWidth = 2; x.beginPath(); x.moveTo(-r * 0.8, 0); x.lineTo(r * 0.8, 0); x.stroke();
-    x.restore();
-  };
-  // rings of leaves pointing outwards, back ones darker
-  const ring = (n, d, r, off, t) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + off, j = Math.sin(i * 7.3 + off * 5); leaf(128 + Math.cos(a) * (d + j * 5), 128 + Math.sin(a) * (d + j * 5), r * (1 + j * 0.1), a + j * 0.35, Math.round(t + j * 12)); } };
-  ring(11, 82, 40, 0.2, 206); ring(8, 50, 38, 0.6, 226); ring(5, 20, 34, 0.1, 245);
+  // a loose handful of small round leaves, thick in the middle and scattered at the rim
+  const R = rnd(11);
+  for (let i = 0; i < 150; i++) {
+    const a = R() * Math.PI * 2, d = Math.pow(R(), 0.62) * 108, r = 11 + R() * 8, t = Math.round(198 + (i / 150) * 57);
+    x.save(); x.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d); x.rotate(R() * 6.3); x.fillStyle = `rgb(${t},${t},${t})`;
+    x.beginPath(); x.ellipse(0, 0, r, r * 0.62, 0, 0, Math.PI * 2); x.fill(); x.restore();
+  }
   _tex = new THREE.CanvasTexture(c); _tex.colorSpace = THREE.SRGBColorSpace; _tex.anisotropy = 4;
   return _tex;
 }
 
-const rnd = (seed) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
+function rnd(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
 
 // Turns a flat-faceted crown into a smooth core plus leaf cards.
 // opt: size (card width, model units), cover (how densely), round (0 = follow the lumps, 1 = one ball), seed
@@ -86,12 +83,33 @@ export function fluff(geo, { size = 1, cover = 1.2, round = 0.45, seed = 7, max 
   return out;
 }
 
+// The models' blossoms are little gems (8 triangles each); this swaps each for a puff of petal-sized cards.
+export function blossoms(geo, size = 0.5) {
+  const g = geo.index ? geo.toNonIndexed() : geo, pos = g.attributes.position, R = rnd(5), P = [], NN = [], UV = [], CO = [];
+  const c = new THREE.Vector3(), v = new THREE.Vector3(), f = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3();
+  g.computeBoundingBox(); const mid = g.boundingBox.getCenter(new THREE.Vector3()), n = new THREE.Vector3();
+  for (let i = 0; i + 23 < pos.count; i += 24) {
+    c.set(0, 0, 0); for (let k = 0; k < 24; k++) c.add(v.fromBufferAttribute(pos, i + k)); c.divideScalar(24);
+    n.subVectors(c, mid); n.y = Math.abs(n.y) + 0.6; n.normalize();
+    for (let k = 0; k < 3; k++) {
+      f.set(R() - 0.5, R() - 0.2, R() - 0.5).addScaledVector(n, 0.7).normalize(); u.set(R() - 0.5, R() - 0.5, R() - 0.5).cross(f).normalize(); w.crossVectors(f, u);
+      const s = size * (0.7 + R() * 0.6), t = 0.85 + R() * 0.3;
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+        P.push(c.x + (u.x * a + w.x * b) * s, c.y + (u.y * a + w.y * b) * s, c.z + (u.z * a + w.z * b) * s); NN.push(n.x, n.y, n.z); UV.push(0.004 + (a + 1) * 0.246, (b + 1) / 2); CO.push(t, t, t);
+      }
+    }
+  }
+  const o = new THREE.BufferGeometry();
+  o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(NN, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); o.setAttribute('color', new THREE.Float32BufferAttribute(CO, 3));
+  return o;
+}
+
 // Leaves are lit softly: light wraps round the crown and glows through it, so the far side is green, not black.
 export function leafMaterial({ cards = true, wind = 0.009, windUniform } = {}) {
   const m = new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, side: cards ? THREE.DoubleSide : THREE.FrontSide });
-  if (cards) { m.map = leafTexture(); m.alphaTest = 0.42; }
+  if (cards) { m.map = leafTexture(); m.alphaTest = 0.4; }
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uWind = windUniform; sh.uniforms.uLeafLight = LEAF.light;
+    sh.uniforms.uWind = windUniform; sh.uniforms.uLeafLight = LEAF.light; sh.uniforms.uSee = LEAF.see;
     sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vec2 wp = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);
@@ -102,11 +120,28 @@ export function leafMaterial({ cards = true, wind = 0.009, windUniform } = {}) {
       transformed.x += sin(uWind * 1.6 + wp.x * 0.31 + wp.y * 0.23 + position.y * 0.7) * wk;
       transformed.z += cos(uWind * 1.25 + wp.x * 0.19 - wp.y * 0.29 + position.x * 0.6) * wk * 0.7;
       transformed += normal * sin(uWind * 3.1 + position.x * 5.0 + position.z * 4.0 + wp.x) * ${cards ? '0.022' : '0.0'};`);
-    sh.fragmentShader = 'uniform float uLeafLight;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uLeafLight; uniform vec4 uSee;\n' + sh.fragmentShader
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;')
       .replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment
         .replace('saturate( dot( geometryNormal, directLight.direction ) )', '( 0.12 + 0.88 * pow( saturate( dot( geometryNormal, directLight.direction ) * 0.62 + 0.38 ), 1.35 ) )'))
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.13, 0.15, 0.05 ) * uLeafLight;');
+      // leaves between the camera and the rider thin out in a soft circle, so you always see where you are going
+      // uSee: centre on the screen (pixels), radius (pixels), distance to the rider
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        float depthHere = vViewPosition.z;
+        float hide = uSee.z > 0.0 && depthHere < uSee.w ? 1.0 - smoothstep(uSee.z * 0.72, uSee.z, length(gl_FragCoord.xy - uSee.xy)) : 0.0;
+        hide = max(hide, 1.0 - smoothstep(1.5, 4.0, depthHere));
+        if (hide > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < hide) discard;`)
+      // two colours per tree, as in a painting: cool and deep in the shade, warm and yellowish in the sun
+      .replace('#include <lights_lambert_fragment>', `
+        #if NUM_DIR_LIGHTS > 0
+          float sunny = smoothstep(-0.45, 0.85, dot(normal, directionalLights[0].direction));
+          diffuseColor.rgb *= mix(vec3(1.0), mix(
+            mix(vec3(0.74, 0.70, 1.02), vec3(1.30, 1.16, 1.10), sunny),      // blossom keeps its own colour
+            mix(vec3(0.52, 0.80, 0.98), vec3(1.40, 1.24, 0.74), sunny),      // green leaves
+            smoothstep(0.0, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b))), uLeafLight);
+        #endif
+        #include <lights_lambert_fragment>`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.10, 0.12, 0.06 ) * uLeafLight;');
   };
   m.customProgramCacheKey = () => 'leaf' + cards + wind;
   return m;

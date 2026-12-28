@@ -3,7 +3,7 @@
 // hand-coded version, so the ride always works.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { signBoard } from './kit.js?v=261227211952';
+import { signBoard } from './kit.js?v=261228212922';
 
 export const MODEL_VERSION = '4';
 const loader = new GLTFLoader();
