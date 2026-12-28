@@ -1,21 +1,21 @@
 // IISc Ride: entry point. Sets up the renderer, camera, light, world and cycle, then runs the game loop.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=261228214940';
-import { buildKnockables } from './knock.js?v=261228214940';
-import { buildFx } from './fx.js?v=261228214940';
-import { LEAF } from './foliage.js?v=261228214940';
-import { NIGHT } from './buildings.js?v=261228214940';
-import { Cycle } from './cycle.js?v=261228214940';
-import { Bird } from './bird.js?v=261228214940';
-import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=261228214940';
-import { g, roads, buildings, BOUNDS } from './data.js?v=261228214940';
-import { centroid } from './kit.js?v=261228214940';
-import { buildMinimap } from './minimap.js?v=261228214940';
-import { buildTraffic } from './traffic.js?v=261228214940';
-import { buildLife } from './life.js?v=261228214940';
-import { buildDayNight } from './daynight.js?v=261228214940';
-import { buildSound } from './sound.js?v=261228214940';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261228214940';
+import { buildWorld } from './world.js?v=261228220749';
+import { buildKnockables } from './knock.js?v=261228220749';
+import { buildFx } from './fx.js?v=261228220749';
+import { LEAF } from './foliage.js?v=261228220749';
+import { NIGHT } from './buildings.js?v=261228220749';
+import { Cycle } from './cycle.js?v=261228220749';
+import { Bird } from './bird.js?v=261228220749';
+import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=261228220749';
+import { g, roads, buildings, BOUNDS } from './data.js?v=261228220749';
+import { centroid } from './kit.js?v=261228220749';
+import { buildMinimap } from './minimap.js?v=261228220749';
+import { buildTraffic } from './traffic.js?v=261228220749';
+import { buildLife } from './life.js?v=261228220749';
+import { buildDayNight } from './daynight.js?v=261228220749';
+import { buildSound } from './sound.js?v=261228220749';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261228220749';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -111,7 +111,7 @@ addEventListener('keydown', (e) => {
 // ---- views. Toy: the diorama from above (the default). Follow: right behind the cycle. Eyes: from the rider's
 // head. Kite: you leave the cycle and fly over the campus as a bird. V or the View button changes it, F flies.
 // In every one of them, dragging on the right side of the screen (or with the right mouse button) looks around.
-const TOY_PITCH = 0.5;
+const TOY_PITCH = 0.36;
 const VIEWS = {
   toy: { name: 'Toy view', pitch: TOY_PITCH, lo: 0.1, hi: 1.5 },
   follow: { name: 'Behind the cycle', pitch: 0.3, lo: 0.04, hi: 1.3 },
@@ -189,7 +189,8 @@ function placeCamera(dt) {
     camera.position.set(camTarget.x + sx * cp * D, Math.max(0.35, camTarget.y + sp * D), camTarget.z + sz * cp * D);
     // looks a little ahead of the cycle, so there is more to see in front than behind
     const ahead = lowView() ? 1.2 : 5 * Math.min(1, D / 25);
-    _look.set(camTarget.x - sx * ahead, camTarget.y, camTarget.z - sz * ahead);
+    const lift = view === 'toy' && !exploring ? 3 * cp * Math.min(1, D / 20) : 0;   // rider in the lower third, buildings and sky above
+    _look.set(camTarget.x - sx * ahead, camTarget.y + lift, camTarget.z - sz * ahead);
     camera.lookAt(_look);
     if (flying()) camera.rotateZ(bird.bank * 0.1);
   }
@@ -390,7 +391,7 @@ function setExplore(on) {
   if (on) {
     if (touring) setTour(false);
     if (view !== 'toy') setView('toy', false);
-    camPitch = Math.max(camPitch, TOY_PITCH);
+    camPitch = Math.max(camPitch, 0.8);
     flyPoint.set(cycle.pos.x, 0, cycle.pos.y);
     setZoom(Math.max(zoom, 1.4));
   } else {

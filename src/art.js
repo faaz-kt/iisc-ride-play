@@ -1,10 +1,10 @@
 // The hand-made part of the map. src/data.js is what the survey says; this file is what makes it a picture:
 // where trees are cleared, which special trees stand where, and how the ground is painted.
 // Real places, real species; only the crowding is thinned so the buildings can be seen.
-import { trees as RAW, treeSpecies, buildings, roads } from './data.js?v=261228214940';
-import { pointInPoly } from './util.js?v=261228214940';
+import { trees as RAW, treeSpecies, buildings, roads } from './data.js?v=261228220749';
+import { pointInPoly } from './util.js?v=261228220749';
 
-if (!treeSpecies.includes('pine')) treeSpecies.push('pine');
+for (const s of ['pine', 'fig']) if (!treeSpecies.includes(s)) treeSpecies.push(s);
 const S = (name) => treeSpecies.indexOf(name);
 
 // ---- clearings: no surveyed trees inside these (x, z in game units)
@@ -12,16 +12,18 @@ export const FORECOURT = [[90.5, -33.5], [98, -32.5], [116.5, -32], [136, -30.5]
 export const CLEAR = [
   FORECOURT,
   [[97, -84], [134, -84], [134, -55], [97, -55]],              // the view across Amra Marg to the tower
+  [[104, -99], [125, -99], [125, -84], [104, -84]],            // where the camera stands for the opening picture on an upright phone
   [[92, -34], [143, -32], [143, -16.5], [92, -16.5]],          // against the walls
 ];
 
-// ---- hand-placed trees: [x, z, crown radius, species]. Main Building: Cook pines by the wings, giant rain trees
-// framing the view, a pink tabebuia by the statue path (positions follow the walk-video stills)
+// ---- hand-placed trees: [x, z, crown radius, species], after the walk-video stills of the Main Building:
+// tall leaning Cook pines off both ends and by the statue, the great weeping fig and mangoes to the east,
+// dark green all round and nothing in front of the tower
 const PLACED = [
-  [145.2, -33.5, 1.55, 'pine'], [147.6, -39.5, 1.35, 'pine'], [89.2, -36.5, 1.5, 'pine'],
-  [137.5, -60.2, 6.4, 'rain'], [90.2, -61.6, 6.0, 'rain'],
-  [98.6, -58.9, 2.5, 'tabebuia'], [128.6, -58.2, 2.3, 'bauhinia'],
-  [149.5, -47.5, 4.6, 'mango'], [84.5, -46.5, 4.6, 'mango'],
+  [150.2, -30.5, 1.6, 'pine'], [147, -22.5, 1.4, 'pine'], [87.8, -34.8, 1.5, 'pine'], [83.8, -29, 1.35, 'pine'], [84.2, -54, 1.5, 'pine'],
+  [94.6, -61.5, 1.5, 'pine'], [135.2, -60.4, 1.6, 'pine'],
+  [150.4, -41.6, 4.8, 'fig'], [146.8, -34, 2.6, 'mango'], [83.4, -43.8, 4.0, 'fig'], [90.4, -24, 2.4, 'mango'],
+  [139.6, -61, 5.2, 'rain'], [89.4, -61.8, 5.4, 'rain'],
 ];
 
 function nearRoad(x, z) {
@@ -63,7 +65,7 @@ export function paintGround(g) {
   const poly = (p) => { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.closePath(); };
   g.lineJoin = g.lineCap = 'round';
   // lawns in front of the forecourt, then the golden sand itself with a soft worn edge
-  g.fillStyle = '#8fbd4e'; poly([[84, -62.5], [147, -61.5], [150, -30], [84, -31]]); g.fill();
+  g.fillStyle = '#7faa4c'; poly([[84, -62.5], [147, -61.5], [150, -30], [84, -31]]); g.fill();
   for (const [w, a] of [[5, 0.25], [3, 0.4], [1.4, 0.7]]) { g.globalAlpha = a; g.strokeStyle = '#eccb8b'; g.lineWidth = w; poly(FORECOURT); g.stroke(); }
   g.globalAlpha = 1; g.fillStyle = '#f3d08f'; poly(FORECOURT); g.fill();
 }

@@ -3,8 +3,8 @@
 // so the whole campus has grass while only one patch is ever drawn. Each blade takes the colour of the ground it
 // stands on, so grass and ground melt together.
 import * as THREE from 'three';
-import { groundTex } from './data.js?v=261228214940';
-import { isTouch } from './controls.js?v=261228214940';
+import { groundTex } from './data.js?v=261228220749';
+import { isTouch } from './controls.js?v=261228220749';
 
 const HEAD = `
   uniform sampler2D uMask; uniform vec4 uBounds; uniform vec2 uCenter; uniform float uSize, uGrow, uTime; uniform vec3 uRider;
@@ -18,7 +18,7 @@ const HEAD = `
 export function buildGrass(root, ground) {
   if (!groundTex) return { update() {} };
   const U = { uMask: { value: null }, uBounds: { value: new THREE.Vector4(...groundTex.bounds) }, uCenter: { value: new THREE.Vector2() }, uSize: { value: 60 }, uGrow: { value: 1 }, uTime: { value: 0 }, uRider: { value: new THREE.Vector3() } };
-  const N = isTouch ? 26000 : 95000, side = Math.ceil(Math.sqrt(N)), P = [], S = [], C = [];
+  const N = isTouch ? 42000 : 95000, side = Math.ceil(Math.sqrt(N)), P = [], S = [], C = [];
   for (let i = 0; i < side * side; i++) {
     const x = ((i % side) + Math.random()) / side, z = (Math.floor(i / side) + Math.random()) / side, r = Math.random(), a = Math.random();
     for (let c = 0; c < 3; c++) { P.push(x, 0, z); S.push(r, a); C.push(c); }

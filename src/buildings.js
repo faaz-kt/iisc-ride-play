@@ -3,15 +3,15 @@
 // sheets), and hand-made extras for the landmarks (Main Building tower, Library glass front, signs...).
 // The New UG Complex is a building site: blue sheet barriers all round and tower cranes.
 import * as THREE from 'three';
-import { loadModel } from './models.js?v=261228214940';
+import { loadModel } from './models.js?v=261228220749';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   mat, flatMat, shadowed, box, cyl, signBoard, area, perimeter, centroid, offsetPoly, faceToward, groupOnFace,
   wallsGeo, capGeo, slopeGeo,
-} from './kit.js?v=261228214940';
-import { points, g as g2, roads as _roads } from './data.js?v=261228214940';
-import { pointInPoly } from './util.js?v=261228214940';
-import { isTouch } from './controls.js?v=261228214940';
+} from './kit.js?v=261228220749';
+import { points, g as g2, roads as _roads } from './data.js?v=261228220749';
+import { pointInPoly } from './util.js?v=261228220749';
+import { isTouch } from './controls.js?v=261228220749';
 
 // ---------------------------------------------------------------- wall textures
 // Each texture is one "bay": 2 units wide (one window) and one floor tall, or two floors for the
@@ -906,7 +906,7 @@ export function buildBuildings(list) {
     else {
       grp = makeBuilding(b);
       const name = MODEL_OF[b.key];
-      if (name) loadModel(name).then((m) => { if (!m) return; for (const o of grp.children) o.visible = false; grp.add(m); });
+      if (name) (t.waiting = t.waiting || []).push(() => loadModel(name).then((m) => { if (!m) return; for (const o of grp.children) o.visible = false; grp.add(m); }));
     }
     group.add(grp);
     t.members.push(grp);
@@ -929,6 +929,7 @@ export function buildBuildings(list) {
     for (const t of tiles.values()) {
       const d = Math.max(Math.abs(t.cx - px), Math.abs(t.cz - pz)) - TILE / 2;
       const near = d < R;
+      if (t.waiting && d < R + 30) { t.waiting.forEach((go) => go()); t.waiting = null; }   // its detailed model downloads just before you get there
       if (near === t.near) continue;
       t.near = near;
       for (const m of t.members) m.visible = near;

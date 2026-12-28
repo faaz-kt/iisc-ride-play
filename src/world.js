@@ -3,22 +3,23 @@
 // Everything is in GAME UNITS (1 unit = 2 real metres); src/data.js already holds them that way.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildings, roads, lawns, treeSpecies, groundTex, BOUNDS } from './data.js?v=261228214940';
-import { trees } from './art.js?v=261228214940';
-import { loadGround } from './ground.js?v=261228214940';
-import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=261228214940';
-import { buildBuildings } from './buildings.js?v=261228214940';
-import { buildProps } from './props.js?v=261228214940';
-import { buildLabels } from './labels.js?v=261228214940';
-import { fluff, blossoms, leafMaterial, farCrown } from './foliage.js?v=261228214940';
-import { buildGrass } from './grass.js?v=261228214940';
-import { LEAF } from './foliage.js?v=261228214940';
-import { isTouch } from './controls.js?v=261228214940';
-import { loadModel, modelParts } from './models.js?v=261228214940';
+import { buildings, roads, lawns, treeSpecies, groundTex, BOUNDS } from './data.js?v=261228220749';
+import { trees, FORECOURT } from './art.js?v=261228220749';
+import { pointInPoly } from './util.js?v=261228220749';
+import { loadGround } from './ground.js?v=261228220749';
+import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=261228220749';
+import { buildBuildings } from './buildings.js?v=261228220749';
+import { buildProps } from './props.js?v=261228220749';
+import { buildLabels } from './labels.js?v=261228220749';
+import { fluff, blossoms, leafMaterial, farCrown, seeThrough } from './foliage.js?v=261228220749';
+import { buildGrass } from './grass.js?v=261228220749';
+import { LEAF } from './foliage.js?v=261228220749';
+import { isTouch } from './controls.js?v=261228220749';
+import { loadModel, modelParts } from './models.js?v=261228220749';
 
 export const COLORS = {
   grass: '#98c662', grassEdge: '#8cba50', lawn: '#a9d372', dirt: '#c9a777', play: '#e6c995', clay: '#e2b45a',
-  road: '#958f93', roadEdge: '#f3e6d2', foot: '#c98468', highway: '#7a7482', dash: '#fbf6e9', paved: '#cdc5b6', slabs: '#8f897c',
+  road: '#a19a92', roadEdge: '#f3e6d2', foot: '#c98468', highway: '#7a7482', dash: '#fbf6e9', paved: '#cdc5b6', slabs: '#8f897c',
 };
 
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
@@ -73,10 +74,23 @@ function ground(root, painted) {
   }
 }
 
+// the parts of a path that lie outside a clearing (the sand in front of the Main Building is one open space)
+function outside(pts, poly) {
+  if (!pts.some(([x, z]) => pointInPoly(x, z, poly))) return [pts];
+  const runs = []; let run = [];
+  const step = (x, z) => { if (!pointInPoly(x, z, poly)) run.push([x, z]); else if (run.length) { runs.push(run); run = []; } };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5));
+    for (let k = 0; k < n; k++) step(ax + (bx - ax) * k / n, az + (bz - az) * k / n);
+  }
+  step(...pts[pts.length - 1]); if (run.length) runs.push(run);
+  return runs.filter((r) => r.length > 3).map((r) => [r[0], ...r.slice(1, -1).filter((_, i) => i % 6 === 5), r[r.length - 1]]);
+}
+
 function roadNetwork(root) {
   const kerbGeo = [], roadGeo = [], hwGeo = [], footGeo = [], dashes = [];
   for (const r of roads) {
-    if (r.kind === 'foot') { footGeo.push(ribbon(r.pts, r.w, 0.05)); continue; }
+    if (r.kind === 'foot') { for (const run of outside(r.pts, FORECOURT)) footGeo.push(ribbon(run, r.w, 0.03)); continue; }
     if (r.kind === 'highway') { hwGeo.push(ribbon(r.pts, r.w, 0.03)); continue; }
     kerbGeo.push(ribbon(r.pts, r.w + 0.5, 0.035));
     roadGeo.push(ribbon(r.pts, r.w, 0.045));
@@ -89,7 +103,7 @@ function roadNetwork(root) {
     }
   }
   const add = (geos, color, off) => { if (!geos.length) return; const m = new THREE.Mesh(mergeGeometries(geos), flatMat(color, off)); m.receiveShadow = true; root.add(m); };
-  add(hwGeo, COLORS.highway, 2); add(kerbGeo, COLORS.roadEdge, 3); add(roadGeo, COLORS.road, 4); add(footGeo, COLORS.foot, 4);
+  add(footGeo, COLORS.foot, 1); add(hwGeo, COLORS.highway, 2); add(kerbGeo, COLORS.roadEdge, 3); add(roadGeo, COLORS.road, 4);   // paths pass under the roads
   const dashMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.4, 0.16).rotateX(-Math.PI / 2), flatMat(COLORS.dash, 6), dashes.length);
   dashes.forEach(([x, z, a], i) => { _q.setFromAxisAngle(UP, a); _m4.compose(_p.set(x, 0.055, z), _q, _s.set(1, 1, 1)); dashMesh.setMatrixAt(i, _m4); });
   dashMesh.receiveShadow = true; root.add(dashMesh);
@@ -123,26 +137,26 @@ const SPECIES = {
   parkia:     { m: 'tree_rain', k: 0.62, sy: 1.3, leaf: '#41712f', bark: '#6a5a4a' },
   tala:       { m: 'tree_tala', k: 0.8, leaf: '#3d6832', bark: '#3f3a35' },
   coconut:    { m: 'palm', k: 1.05, leaf: '#4f8036', bark: '#7a6650' },
-  pine:       { m: 'tree_pine', k: 1, leaf: '#2f5a3a', bark: '#4f4136' },
+  pine:       { m: 'tree_pine', k: 1, leaf: '#2b4d38', bark: '#5a4a3e' },
+  fig:        { m: 'tree_fig', k: 1, leaf: '#2f5530', bark: '#6d6052' },
   bamboo:     { m: 'bamboo', k: 0.8, leaf: '#5a8837', bark: '#9aa84f' },
 };
 // each model's crown radius and full height (model units), to size a model to a tree's real crown
 const MODEL_R = { tree_rain: [3.9, 7.0], tree_gulmohar: [3.9, 6.1], tree_dome: [3.2, 7.1], tree_ashoka: [1.25, 8.4], tree_tall: [2.75, 11.1],
-  tree_open: [2.15, 5.3], tree_banyan: [6.9, 8.2], tree_kadamba: [2.95, 9.5], tree_tala: [1.8, 10.5], tree_pine: [1.2, 15], bamboo: [2.85, 6.7], palm: [2.15, 6.0] };
-const MAX_H = { pine: 15.5, ashoka: 6.5, tala: 8, coconut: 7, bamboo: 6, eucalyptus: 10.5, silveroak: 9.5, kadamba: 9 };   // tallest (game units)
-const EVER = !/[?&]month=/.test(location.search);
-const MONTH = (() => { const q = /[?&]month=(\d+)/.exec(location.search); return q ? (Number(q[1]) + 11) % 12 : new Date().getMonth(); })();
+  tree_open: [2.15, 5.3], tree_banyan: [6.9, 8.2], tree_kadamba: [2.95, 9.5], tree_tala: [1.8, 10.5], tree_pine: [1.3, 15], tree_fig: [4.0, 6.6], bamboo: [2.85, 6.7], palm: [2.15, 6.0] };
+const MAX_H = { pine: 19, fig: 8.5, ashoka: 6.5, tala: 8, coconut: 7, bamboo: 6, eucalyptus: 10.5, silveroak: 9.5, kadamba: 9 };   // tallest (game units)
+// Bengaluru is green all year, so the campus is too. Only ?month=4 (say) shows what flowers in that month.
+const MONTH = (() => { const q = /[?&]month=(\d+)/.exec(location.search); return q ? (Number(q[1]) + 11) % 12 : -1; })();
 function bloomOf(sp) {   // 0 (not flowering) .. 1 (peak); the first and last months are half
   const b = sp.bloom; if (!b) return 0;
-  if (EVER) return 1;   // a postcard campus: everything flowers at once (?month=4 shows the real calendar)
   const i = b.indexOf(MONTH); if (i < 0) return 0;
   return (i === 0 || i === b.length - 1) && b.length > 2 ? 0.6 : 1;
 }
 
 // how each crown is made leafy: card size (model units), how densely, how round (see src/foliage.js)
 const FLUFF = {
-  tree_rain: { size: 0.95, cover: 2.0, round: 0.35 }, tree_gulmohar: { size: 1.1, cover: 2.1, round: 0.35 }, tree_dome: { size: 1.15, cover: 2.1, round: 0.5 },
-  tree_open: { size: 0.85, cover: 2.1, round: 0.35 }, tree_banyan: { size: 1.7, cover: 2.1, round: 0.35 }, tree_kadamba: { size: 1.1, cover: 2.1, round: 0.4 },
+  tree_rain: { size: 0.95, cover: 2.0, round: 0.35 }, tree_gulmohar: { size: 1.1, cover: 2.1, round: 0.35 }, tree_dome: { size: 0.9, cover: 2.2, round: 0.22 }, tree_fig: { size: 0.95, cover: 1.9, round: 0.3 },
+  tree_open: { size: 0.62, cover: 2.2, round: 0.2 }, tree_banyan: { size: 1.7, cover: 2.1, round: 0.35 }, tree_kadamba: { size: 1.1, cover: 2.1, round: 0.4 },
   tree_tall: { size: 0.95, cover: 2.1, round: 0.35 }, tree_ashoka: { size: 0.7, cover: 2.1, round: 0.55 },
 };
 
@@ -189,9 +203,9 @@ function buildTrees(root) {
     const h = Math.sin(i * 12.9898) * 43758.5453, r = h - Math.floor(h);
     const bl = bloomOf(sp);
     const h2 = Math.sin(i * 78.233) * 43758.5453, r2 = h2 - Math.floor(h2);
-    color.set(sp.leaf).offsetHSL(-0.018 + (r - 0.5) * 0.05, 0.06 + (r2 - 0.5) * 0.1, 0.13 + (r2 - 0.5) * 0.09);
+    color.set(sp.leaf).offsetHSL(-0.018 + (r - 0.5) * 0.05, 0.02 + (r2 - 0.5) * 0.08, 0.05 + (r2 - 0.5) * 0.06);
     if (bl && sp.mix) { flower.set(sp.fl).offsetHSL((r - 0.5) * 0.03, 0, (r2 - 0.5) * 0.08); if (sp.mix > 0.4) color.copy(flower).lerp(_leafC.set(sp.leaf), (1 - sp.mix) * 0.4); else color.lerp(flower, sp.mix * bl); }
-    return { x, z, sp, sx, sy, ks, q, leaf: color.clone(), bloom: bl, k: 1, slot: -1 };
+    return { x, z, sp, sx, sy, ks, q, leaf: color.clone(), bloom: bl };
   });
   const colliders = base.map((t) => ({ x: t.x, z: t.z, r: (t.sp.m === 'tree_banyan' ? 0.8 : 0.3) * t.ks + 0.1 }));
 
@@ -225,15 +239,18 @@ function buildTrees(root) {
     if (loaded.some(([, m]) => !m)) return;   // keep the stand-ins
     for (const [name, model] of loaded) {
       const grp = groups[name];
-      let crownTop = 0, crownR = 0;
+      let crownR = 0;
       for (const part of modelParts(model)) {
         const matName = part.material.name || '';
         const role = part.part === 'flowers' ? 'flowers' : part.part === 'crown' ? 'crown' : matName === 'bark' ? 'bark' : 'other';
         const leafy = (role === 'crown' || role === 'flowers') && FLUFF[name];
         const material = leafy ? leafMaterial({ windUniform: WIND, wind: 0.009 }) : part.material.clone();
         if (role !== 'other') material.color.set('#ffffff');   // the instance colour carries the species colour
+        if (role === 'flowers' && !grp.list.some((i) => base[i].bloom)) continue;   // nothing of this kind is in flower
+        if (role === 'bark') seeThrough(material);
+        const solid = part.geo;
         if (leafy && role === 'flowers') part.geo = blossoms(part.geo, leafy.size * 0.42);
-        else if (leafy) part.geo = fluff(part.geo, { ...leafy, cover: leafy.cover * (isTouch ? 0.65 : 1), size: leafy.size * (isTouch ? 1.15 : 1), max: isTouch ? 200 : 420 });
+        else if (leafy) part.geo = fluff(solid, { ...leafy, cover: leafy.cover * (isTouch ? 0.9 : 1.25), max: isTouch ? 330 : 620 });
         else if (role === 'crown' || role === 'flowers') addWind(material, name === 'tree_tala' || name === 'palm' ? 0.012 : 0.009);
         const im = new THREE.InstancedMesh(part.geo, material, grp.list.length);
         im.castShadow = true; im.receiveShadow = role !== 'crown' && role !== 'flowers';   // crowns don't self-shadow (cleaner, toy-like)
@@ -242,12 +259,17 @@ function buildTrees(root) {
         if (role === 'crown') {
           part.geo.computeBoundingBox();
           const bb = part.geo.boundingBox;
-          crownTop = Math.max(crownTop, bb.max.y); crownR = Math.max(crownR, bb.max.x, -bb.min.x, bb.max.z, -bb.min.z);
+          crownR = Math.max(crownR, bb.max.x, -bb.min.x, bb.max.z, -bb.min.z);
+          if (leafy) {   // a little further away: the same crown with a few big leaf cards
+            const im2 = new THREE.InstancedMesh(fluff(solid, { ...leafy, size: leafy.size * 1.7, cover: leafy.cover * 0.55, max: isTouch ? 45 : 80 }), material, grp.list.length);
+            im2.castShadow = true; im2.frustumCulled = false; for (let j = 0; j < grp.list.length; j++) im2.setColorAt(j, color.set('#ffffff'));
+            grp.parts.push({ im: im2, role: 'crown', ring: 1 }); root.add(im2);
+          }
         }
-        grp.parts.push({ im, role });
+        grp.parts.push({ im, role, ring: leafy && role === 'crown' ? 0 : -1 });
         root.add(im);
       }
-      grp.crownTop = crownTop; grp.crownR = crownR;
+      grp.crownR = crownR;
     }
     // a soft pool of shade under every crown (the sun's shadow alone leaves trees looking pasted on)
     const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), shadePoolMat(), n);
@@ -260,33 +282,24 @@ function buildTrees(root) {
     ready = true; packed = null;
   });
 
-  // Only trees near the camera's target are drawn (and cast shadows): cheap enough for phones.
-  // Re-packed when the view moves on; also shrinks trees that would hide the cycle (ducking).
+  // Detail follows you: full leaves close by, the same trees with light leaves further out, one soft shape beyond
+  // that, and nothing past the haze. Re-packed as you move.
   let packed = null;
-  function place(t, sc, im, slot, ducked) {
-    const k = ducked ? t.k : 1;
-    if (ducked) {   // shrink the crown down towards the trunk top
-      const g = groups[t.sp.m];
-      _m4.compose(_p.set(t.x, g.crownTop * t.sy * (1 - k) * 0.45, t.z), t.q, _s.set(t.sx * k, t.sy * (0.35 + 0.65 * k), t.sx * k));
-    } else _m4.compose(_p.set(t.x, 0, t.z), t.q, _s.set(t.sx * sc, t.sy * sc, t.sx * sc));
-    im.setMatrixAt(slot, _m4);
-  }
+  const FULL = isTouch ? 30 : 58;
   function pack(cx, cz, R) {
     for (const grp of Object.values(groups)) {
-      const counts = {};
-      for (const { im, role } of grp.parts) {
+      for (const { im, role, ring } of grp.parts) {
         let j = 0;
         for (const i of grp.list) {
-          const t = base[i];
-          if (Math.abs(t.x - cx) > R || Math.abs(t.z - cz) > R || (t.x - cx) ** 2 + (t.z - cz) ** 2 > R * R) { if (role === 'crown') t.slot = -1; continue; }
-          if (role === 'flowers' && !t.bloom) continue;
-          place(t, 1, im, j, role === 'crown' || role === 'flowers');
-          if (role === 'crown') { im.setColorAt(j, t.leaf); t.slot = j; t.crownIm = im; }
-          else if (role === 'flowers') { im.setColorAt(j, color.set(t.sp.fl)); t.flowerSlot = j; t.flowerIm = im; }
+          const t = base[i], d2 = (t.x - cx) ** 2 + (t.z - cz) ** 2;
+          if (d2 > R * R || (ring >= 0 && (d2 < FULL * FULL) !== (ring === 0)) || (role === 'flowers' && !t.bloom)) continue;
+          _m4.compose(_p.set(t.x, 0, t.z), t.q, _s.set(t.sx, t.sy, t.sx)); im.setMatrixAt(j, _m4);
+          if (role === 'crown') im.setColorAt(j, t.leaf);
+          else if (role === 'flowers') im.setColorAt(j, color.set(t.sp.fl));
           else if (role === 'bark') im.setColorAt(j, color.set(t.sp.bark));
           j++;
         }
-        im.count = j; counts[role] = j;
+        im.count = j; im.visible = j > 0;
         im.instanceMatrix.needsUpdate = true;
         if (im.instanceColor) im.instanceColor.needsUpdate = true;
       }
@@ -311,32 +324,11 @@ function buildTrees(root) {
   far.setColorAt(0, new THREE.Color());
   root.add(far);
 
-  const seg = new THREE.Vector3(), rel = new THREE.Vector3();
   function update(cam, px, pz, dt, eye) {
     if (!ready || !cam) return;
     const R = Math.min(420, Math.max(32 + 2.3 * Math.max(10, cam.y), eye.horizon * (eye.touch ? 70 : 110)));
     farMax = cam.y < 40 ? 300 : 0;
-    if (!packed || Math.hypot(px - packed.cx, pz - packed.cz) > 7 || Math.abs(R - packed.R) > packed.R * 0.12) pack(px, pz, R * 1.1);
-    // ducking: trees between the camera and the cycle shrink out of the way, and grow back after
-    seg.set(px - cam.x, eye.eyeY - cam.y, pz - cam.z);
-    const L2 = seg.lengthSq() || 1, near = cam.y < 9 ? -1 : 0.2;   // a low camera also clears the crown it is inside
-    for (const grp of Object.values(groups)) {
-      const cy = grp.crownTop * 0.7;
-      for (const i of grp.list) {
-        const t = base[i];
-        if (t.slot < 0) continue;
-        if (Math.abs(t.x - px) > 26 || Math.abs(t.z - pz) > 26) { if (t.k === 1) continue; }
-        rel.set(t.x - cam.x, cy * t.sy - cam.y, t.z - cam.z);
-        const u = Math.max(0, Math.min(1, rel.dot(seg) / L2));
-        const d = rel.addScaledVector(seg, -u).length();
-        const want = d < grp.crownR * t.sx * 0.0 && u > near ? 0.22 : 1;   // crowns no longer shrink: they thin out in the shader (LEAF.see)
-        if (Math.abs(want - t.k) < 0.01) continue;
-        t.k += (want - t.k) * Math.min(1, dt * 6);
-        if (Math.abs(want - t.k) < 0.01) t.k = want;
-        place(t, 1, t.crownIm, t.slot, true); t.crownIm.instanceMatrix.needsUpdate = true;
-        if (t.flowerIm && t.bloom && t.flowerSlot !== undefined) { place(t, 1, t.flowerIm, t.flowerSlot, true); t.flowerIm.instanceMatrix.needsUpdate = true; }
-      }
-    }
+    if (!packed || Math.hypot(px - packed.cx, pz - packed.cz) > 7 || Math.abs(R - packed.R / 1.1) > packed.R * 0.12) pack(px, pz, R * 1.1);
   }
 
   // trees that drop petals right now (for the falling-petal effect)
@@ -472,7 +464,7 @@ export function buildWorld(scene) {
       b.setNear(px, pz, reach); props.update(px, pz, labelRange);
       if (cam) updateTrees(cam, px, pz, dt, eye);
       grass.update(time, px, pz, eye.reach || 60, eye.onGround, eye.px || 600, 0.35 + 0.65 * LEAF.light.value);
-      return updateLabels(px, pz, labelRange, 1 - 0.62 * eye.horizon);
+      return updateLabels(px, pz, labelRange, 1 - 0.62 * eye.horizon, cam);
     },
   };
 }

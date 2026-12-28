@@ -3,10 +3,10 @@
 // Heading h: forward direction is (sin h, cos h) in (x, z). h growing = turning left.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat } from './kit.js?v=261228214940';
-import { pointInPoly, nearestOnPoly, clamp, wrapAngle } from './util.js?v=261228214940';
-import { BOUNDARY } from './data.js?v=261228214940';
-import { loadModel, findNode } from './models.js?v=261228214940';
+import { mat } from './kit.js?v=261228220749';
+import { pointInPoly, nearestOnPoly, clamp, wrapAngle } from './util.js?v=261228220749';
+import { BOUNDARY } from './data.js?v=261228220749';
+import { loadModel, findNode } from './models.js?v=261228220749';
 
 
 // ---- riding feel (tweak these!) ----
@@ -138,7 +138,10 @@ export class Cycle {
     }));
 
     // soft blob shadow helper so the cycle reads well even in building shadow
-    const blob = new THREE.Mesh(new THREE.CircleGeometry(0.9, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.2, depthWrite: false }));
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(30,24,60,0.4)'); gr.addColorStop(1, 'rgba(30,24,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
     blob.rotation.x = -Math.PI / 2; blob.scale.set(0.7, 1.4, 1); blob.position.y = 0.04 / TUNING.size; this.root.add(blob);
 
     this.pos = new THREE.Vector2();

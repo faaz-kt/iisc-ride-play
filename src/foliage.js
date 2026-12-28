@@ -104,6 +104,21 @@ export function blossoms(geo, size = 0.5) {
   return o;
 }
 
+// Trees between the camera and the rider thin out in a soft circle, and any tree right in front of the camera goes
+// altogether, so you always see where you are going. Leaves and trunks share this.
+// uSee: centre on the screen (pixels), radius (pixels), distance to the rider
+const SEE_THROUGH = `#include <clipping_planes_fragment>
+        float depthHere = vViewPosition.z;
+        float hide = uSee.z > 0.0 && depthHere < uSee.w ? 1.0 - smoothstep(uSee.z * 0.72, uSee.z, length(gl_FragCoord.xy - uSee.xy)) : 0.0;
+        if (uSee.z > 0.0) hide = max(hide, 1.0 - smoothstep(uSee.w * 0.45, uSee.w * 0.66, depthHere));
+        hide = max(hide, 1.0 - smoothstep(1.5, 4.0, depthHere));
+        if (hide > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < hide) discard;`;
+export function seeThrough(material) {
+  material.onBeforeCompile = (sh) => { sh.uniforms.uSee = LEAF.see; sh.fragmentShader = 'uniform vec4 uSee;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', SEE_THROUGH); };
+  material.customProgramCacheKey = () => 'see';
+  return material;
+}
+
 // Leaves are lit softly: light wraps round the crown and glows through it, so the far side is green, not black.
 export function leafMaterial({ cards = true, wind = 0.009, windUniform } = {}) {
   const m = new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, side: cards ? THREE.DoubleSide : THREE.FrontSide });
@@ -124,20 +139,14 @@ export function leafMaterial({ cards = true, wind = 0.009, windUniform } = {}) {
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;')
       .replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment
         .replace('saturate( dot( geometryNormal, directLight.direction ) )', '( 0.12 + 0.88 * pow( saturate( dot( geometryNormal, directLight.direction ) * 0.62 + 0.38 ), 1.35 ) )'))
-      // leaves between the camera and the rider thin out in a soft circle, so you always see where you are going
-      // uSee: centre on the screen (pixels), radius (pixels), distance to the rider
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        float depthHere = vViewPosition.z;
-        float hide = uSee.z > 0.0 && depthHere < uSee.w ? 1.0 - smoothstep(uSee.z * 0.72, uSee.z, length(gl_FragCoord.xy - uSee.xy)) : 0.0;
-        hide = max(hide, 1.0 - smoothstep(1.5, 4.0, depthHere));
-        if (hide > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < hide) discard;`)
+      .replace('#include <clipping_planes_fragment>', SEE_THROUGH)
       // two colours per tree, as in a painting: cool and deep in the shade, warm and yellowish in the sun
       .replace('#include <lights_lambert_fragment>', `
         #if NUM_DIR_LIGHTS > 0
           float sunny = smoothstep(-0.45, 0.85, dot(normal, directionalLights[0].direction));
           diffuseColor.rgb *= mix(vec3(1.0), mix(
             mix(vec3(0.74, 0.70, 1.02), vec3(1.30, 1.16, 1.10), sunny),      // blossom keeps its own colour
-            mix(vec3(0.52, 0.80, 0.98), vec3(1.40, 1.24, 0.74), sunny),      // green leaves
+            mix(vec3(0.50, 0.76, 0.86), vec3(1.30, 1.22, 0.84), sunny),      // green leaves
             smoothstep(0.0, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b))), uLeafLight);
         #endif
         #include <lights_lambert_fragment>`)
