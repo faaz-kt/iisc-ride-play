@@ -3,15 +3,15 @@
 // sheets), and hand-made extras for the landmarks (Main Building tower, Library glass front, signs...).
 // The New UG Complex is a building site: blue sheet barriers all round and tower cranes.
 import * as THREE from 'three';
-import { loadModel } from './models.js?v=261228220749';
+import { loadModel } from './models.js?v=261228221421';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   mat, flatMat, shadowed, box, cyl, signBoard, area, perimeter, centroid, offsetPoly, faceToward, groupOnFace,
   wallsGeo, capGeo, slopeGeo,
-} from './kit.js?v=261228220749';
-import { points, g as g2, roads as _roads } from './data.js?v=261228220749';
-import { pointInPoly } from './util.js?v=261228220749';
-import { isTouch } from './controls.js?v=261228220749';
+} from './kit.js?v=261228221421';
+import { points, g as g2, roads as _roads } from './data.js?v=261228221421';
+import { pointInPoly } from './util.js?v=261228221421';
+import { isTouch } from './controls.js?v=261228221421';
 
 // ---------------------------------------------------------------- wall textures
 // Each texture is one "bay": 2 units wide (one window) and one floor tall, or two floors for the
@@ -891,7 +891,7 @@ const WALL_TINT = { granite: '#b7b0a3', cream: '#e8dcbf', hostel: '#ead7a0', whi
 
 export function buildBuildings(list) {
   const group = new THREE.Group(), lodGroup = new THREE.Group();
-  const updates = [];
+  const updates = [], waiting = [];
   const tiles = new Map();
   const tileOf = (x, z) => {
     const k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE);
@@ -906,7 +906,7 @@ export function buildBuildings(list) {
     else {
       grp = makeBuilding(b);
       const name = MODEL_OF[b.key];
-      if (name) (t.waiting = t.waiting || []).push(() => loadModel(name).then((m) => { if (!m) return; for (const o of grp.children) o.visible = false; grp.add(m); }));
+      if (name) waiting.push({ cx, cz, go: () => loadModel(name).then((m) => { if (!m) return; for (const o of grp.children) o.visible = false; grp.add(m); }) });
     }
     group.add(grp);
     t.members.push(grp);
@@ -926,10 +926,11 @@ export function buildBuildings(list) {
   const NEAR = isTouch ? 100 : 135;   // phones: a little less in full detail
   function setNear(px, pz, range = 1) {
     const R = NEAR * Math.max(1, range);
+    // a landmark's detailed model downloads only when you get close to it; until then its simple version stands there
+    for (let i = waiting.length - 1; i >= 0; i--) if (Math.hypot(waiting[i].cx - px, waiting[i].cz - pz) < R * 0.8) waiting.splice(i, 1)[0].go();
     for (const t of tiles.values()) {
       const d = Math.max(Math.abs(t.cx - px), Math.abs(t.cz - pz)) - TILE / 2;
       const near = d < R;
-      if (t.waiting && d < R + 30) { t.waiting.forEach((go) => go()); t.waiting = null; }   // its detailed model downloads just before you get there
       if (near === t.near) continue;
       t.near = near;
       for (const m of t.members) m.visible = near;

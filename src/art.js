@@ -1,8 +1,8 @@
 // The hand-made part of the map. src/data.js is what the survey says; this file is what makes it a picture:
 // where trees are cleared, which special trees stand where, and how the ground is painted.
 // Real places, real species; only the crowding is thinned so the buildings can be seen.
-import { trees as RAW, treeSpecies, buildings, roads } from './data.js?v=261228220749';
-import { pointInPoly } from './util.js?v=261228220749';
+import { trees as RAW, treeSpecies, buildings, roads } from './data.js?v=261228221421';
+import { pointInPoly } from './util.js?v=261228221421';
 
 for (const s of ['pine', 'fig']) if (!treeSpecies.includes(s)) treeSpecies.push(s);
 const S = (name) => treeSpecies.indexOf(name);

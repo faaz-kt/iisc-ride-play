@@ -179,3 +179,5 @@ body.flash::after { content: ''; position: fixed; inset: 0; background: #fff; z-
 /* while the opening picture shows, nothing else is on screen */
 body:not(.riding) #mode, body:not(.riding) #daynight, body:not(.riding) #sound, body:not(.riding) #photo, body:not(.riding) #view, body:not(.riding) #more, body:not(.riding) #minimap, body:not(.riding) #hud, body:not(.riding) #joystick, body:not(.riding) #brake, body:not(.riding) #reset { visibility: hidden; }
 #fly { display: none; }
+
+body:not(.riding) #credit { visibility: hidden; }   /* the map credit shows as soon as you ride */

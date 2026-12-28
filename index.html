@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=261228220749" />
+  <link rel="stylesheet" href="style.css?v=261228221421" />
   <script type="importmap">
     {
       "imports": {
@@ -32,7 +32,7 @@
       <p id="intro-status">Loading the campus...</p>
       <button id="start" disabled>Start riding</button>
       <p class="keys keys-desktop"><b>W A S D</b> to ride &middot; <b>drag on the right</b> to look around &middot; <b>V</b> to change the view &middot; <b>N</b> for the full map</p>
-      <p class="keys keys-touch"><b>Left side:</b> drag to ride &middot; <b>Right side:</b> drag to look around, pinch to zoom &middot; tap the small map to travel</p>
+      <p class="keys keys-touch"><b>Left side</b> to ride &middot; <b>right side</b> to look around &middot; tap the small map to travel</p>
     </footer>
   </div>
 
@@ -73,7 +73,7 @@
     window.addEventListener('error', function (e) { showLoadError((e.message || 'error') + (e.filename ? ' (' + e.filename.split('/').pop() + ' line ' + e.lineno + ')' : '')); });
     window.addEventListener('unhandledrejection', function (e) { showLoadError(String(e.reason)); });
   </script>
-  <script type="module" src="src/main.js?v=261228220749"></script>
+  <script type="module" src="src/main.js?v=261228221421"></script>
   <script>
     // If the game's code can't load (opened as a plain file), say so instead of hanging.
     // (three.js is now in lib/three, so no internet is needed.)
