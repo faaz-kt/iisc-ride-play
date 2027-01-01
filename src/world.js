@@ -3,21 +3,21 @@
 // Everything is in GAME UNITS (1 unit = 2 real metres); src/data.js already holds them that way.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildings, roads, lawns, treeSpecies, groundTex, BOUNDS } from './data.js?v=261228224327';
-import { trees, FORECOURT } from './art.js?v=261228224327';
-import { pointInPoly } from './util.js?v=261228224327';
-import { loadGround } from './ground.js?v=261228224327';
-import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=261228224327';
-import { buildBuildings } from './buildings.js?v=261228224327';
-import { buildProps } from './props.js?v=261228224327';
-import { buildLabels } from './labels.js?v=261228224327';
-import { fluff, blossoms, leafMaterial, farCrown, seeThrough } from './foliage.js?v=261228224327';
-import { buildGreens } from './greens.js?v=261228224327';
-import { buildNightLights } from './heritage.js?v=261228224327';
-import { buildGrass } from './grass.js?v=261228224327';
-import { LEAF } from './foliage.js?v=261228224327';
-import { isTouch } from './controls.js?v=261228224327';
-import { loadModel, modelParts } from './models.js?v=261228224327';
+import { buildings, roads, lawns, treeSpecies, groundTex, BOUNDS } from './data.js?v=270101200831';
+import { trees, FORECOURT } from './art.js?v=270101200831';
+import { pointInPoly } from './util.js?v=270101200831';
+import { loadGround } from './ground.js?v=270101200831';
+import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=270101200831';
+import { buildBuildings } from './buildings.js?v=270101200831';
+import { buildProps } from './props.js?v=270101200831';
+import { buildLabels } from './labels.js?v=270101200831';
+import { fluff, blossoms, leafMaterial, farCrown, seeThrough } from './foliage.js?v=270101200831';
+import { buildGreens } from './greens.js?v=270101200831';
+import { buildNightLights } from './heritage.js?v=270101200831';
+import { buildGrass } from './grass.js?v=270101200831';
+import { LEAF } from './foliage.js?v=270101200831';
+import { isTouch } from './controls.js?v=270101200831';
+import { loadModel, modelParts } from './models.js?v=270101200831';
 
 export const COLORS = {
   grass: '#98c662', grassEdge: '#8cba50', lawn: '#a9d372', dirt: '#c9a777', play: '#e6c995', clay: '#e2b45a',
@@ -377,7 +377,16 @@ function buildPetals(root, trees) {
 
 // ---------------------------------------------------------------- sky + clouds
 export const SKY = { paint: null };
-const SUN_DIR = new THREE.Vector3(-52, 50, -42).normalize();   // same as SUN_OFFSET in src/main.js
+// Where the sun stands: in the north-east in the morning and the north-west in the afternoon, so the Main Building
+// (facing north) is always lit and the fronts on Gulmohar Marg (Library, OPB, facing east) get the morning sun.
+// Low at both ends of the day, which gives the long shadows. At night the same lamp is the moon.
+export const SUN_OFFSET = new THREE.Vector3(-52, 50, -42);
+const SUN_DIR = SUN_OFFSET.clone().normalize();
+export function moveSun(h) {
+  const st = THREE.MathUtils.smoothstep, east = h < 5.25 ? 0 : 1 - st(h, 11.7, 12.7);
+  SUN_OFFSET.set(THREE.MathUtils.lerp(-52, 50, east), 50 - 20 * (1 - st(h, 6.2, 8.6)) * (h > 5.25 ? 1 : 0) - 20 * st(h, 16.2, 18.2) * (1 - st(h, 19, 19.6)), -42).setLength(84);
+  SUN_DIR.copy(SUN_OFFSET).normalize();
+}
 function buildSky(scene) {
   const U = { top: { value: new THREE.Color('#5fb4ea') }, hor: { value: new THREE.Color('#fbeedd') }, haze: { value: new THREE.Color('#eee3cd') },
     sun: { value: new THREE.Color('#ffd9a6') }, dir: { value: SUN_DIR }, night: { value: 0 } };

@@ -1,9 +1,9 @@
 // Small green things that make old stone look lived with: figs and ferns that have seeded themselves on the Main
 // Building's tower and ledges, clipped bushes along its foot, and undergrowth below the trees round it.
 import * as THREE from 'three';
-import { fluff, leafMaterial } from './foliage.js?v=261228224327';
-import { groves } from './art.js?v=261228224327';
-import { isTouch } from './controls.js?v=261228224327';
+import { fluff, leafMaterial } from './foliage.js?v=270101200831';
+import { groves } from './art.js?v=270101200831';
+import { isTouch } from './controls.js?v=270101200831';
 
 function rnd(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
 
@@ -33,6 +33,20 @@ export function buildGreens(root, wind) {
   // ---- clipped bushes at the foot of the front, either side of the door and below the wings
   for (const s of [-1, 1]) for (let i = 0; i < 6; i++) put(116.5 + s * (2.5 + i * 0.62), 0.34, -31.9 - (i % 2) * 0.12, 0.42 + R() * 0.08, 0.95, i % 2 ? '#4f8036' : '#457433');
   for (const [x0, x1, z0, z1] of [[94.6, 100, -32.4, -31.9], [135, 140.2, -29.9, -29.5]]) for (let i = 0; i < 8; i++) { const t = i / 7; put(x0 + (x1 - x0) * t, 0.3, z0 + (z1 - z0) * t, 0.38 + R() * 0.12, 0.9, LEAFY[i % 4]); }
+  // ---- OPB: a row of plants in terracotta pots at the foot of the wall, and the creeper down the right-hand pier of the porch
+  const pots = [];
+  for (const s of [-1, 1]) for (let a = 7.1; a < 15; a += 0.95) pots.push([59.15 + R() * 0.1, -29.5 + s * a]);
+  for (const s of [-1, 1]) for (const a of [2.75, 6.25]) pots.push([60.0, -29.5 + s * a]);
+  for (let x = 27; x < 57; x += 1.1) if (Math.abs(x - 46) > 3.4) pots.push([x, -13.35 + R() * 0.08]);
+  for (const [x, z] of pots) { const k = 0.2 + R() * 0.1; put(x, 0.5 + k * 0.5, z, k, 1.1 + R() * 0.5, LEAFY[Math.floor(R() * 4)]); if (R() < 0.5) put(x + (R() - 0.5) * 0.16, 0.72 + k, z + (R() - 0.5) * 0.16, k * 0.6, 1.5, '#5f8a3c'); }
+  for (let i = 0; i < 40; i++) { const t = i / 39, y = 3.15 - t * 2.5; put(60.66 + (R() - 0.5) * 0.24, y, -31.42 + (R() - 0.5) * (0.3 + 0.55 * (1 - t)), 0.13 + R() * 0.15 * (1.35 - t), 1.2 + R() * 0.8, LEAFY[Math.floor(R() * 4)]); }
+  for (let i = 0; i < 14; i++) put(60.72 + R() * 0.16, 2.72 + R() * 0.22, -31.3 + R() * 2.6, 0.1 + R() * 0.09, 1.2, LEAFY[Math.floor(R() * 4)]);
+  const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.19, 0.13, 0.34, 10).translate(0, 0.17, 0), new THREE.MeshLambertMaterial({ color: '#b5603c' }), pots.length);
+  pots.forEach(([x, z], i) => pm.setMatrixAt(i, m.makeTranslation(x, 0.02, z))); pm.castShadow = true; pm.computeBoundingSphere(); root.add(pm);
+  // ---- the Library: low bushes at the foot of the stone and along the wings, a creeper or two on the lattice
+  for (const [z0, z1] of [[13.6, 16.2], [26.0, 28.7]]) for (let z = z0; z < z1; z += 0.5) put(58.25 + R() * 0.15, 0.3, z, 0.34 + R() * 0.14, 0.9, LEAFY[Math.floor(R() * 4)]);
+  for (let z = -2.2; z < 12.6; z += 0.62) if (R() < 0.8) put(58.6 - z * 0.03 + R() * 0.2, 0.32, z, 0.36 + R() * 0.2, 0.9, LEAFY[Math.floor(R() * 4)]);
+  for (let z = 29.8; z < 33.6; z += 0.6) put(57.5 + R() * 0.2, 0.32, z, 0.36 + R() * 0.2, 0.9, LEAFY[Math.floor(R() * 4)]);
   // ---- undergrowth in the groves
   for (const [x, z, r] of groves.bushes) put(x, r * 0.55, z, r, 0.8, LEAFY[Math.floor(R() * 4)]);
 

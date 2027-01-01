@@ -3,18 +3,19 @@
 // Heading h: forward direction is (sin h, cos h) in (x, z). h growing = turning left.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat } from './kit.js?v=261228224327';
-import { pointInPoly, nearestOnPoly, clamp, wrapAngle } from './util.js?v=261228224327';
-import { BOUNDARY } from './data.js?v=261228224327';
-import { loadModel, findNode } from './models.js?v=261228224327';
+import { mat } from './kit.js?v=270101200831';
+import { pointInPoly, nearestOnPoly, clamp, wrapAngle } from './util.js?v=270101200831';
+import { BOUNDARY } from './data.js?v=270101200831';
+import { loadModel, findNode } from './models.js?v=270101200831';
 
 
 // ---- riding feel (tweak these!) ----
 export const TUNING = {
-  maxSpeed: 13,      // units per second (1 unit = 2 m)
-  reverseSpeed: 4,
-  accel: 10,
-  brake: 26,
+  maxSpeed: 10.5,    // units per second it levels off at on a long straight (1 unit = 2 m)
+  pickUp: 2.7,       // seconds: how gradually it builds up speed (bigger = slower)
+  firstPush: 0.45,   // the first pedal strokes from standing still are this strong (1 = no extra effort)
+  reverseSpeed: 3,
+  brake: 20,
   drag: 0.55,        // how quickly you slow down when not pedalling
   turnRate: 2.8,     // radians per second at speed
   size: 0.6,         // how big the cycle and rider are drawn (1 = the old, giant size)
@@ -50,12 +51,12 @@ function soften(root) {
 }
 
 const C = {
-  frame: '#ff4f6d', frame2: '#ffd23f', tyre: '#2b2f3a', rim: '#2ec4b6', seat: '#3a2e39',
-  shirt: '#3a86ff', skin: '#d99f70', hair: '#2b1d18', shorts: '#264653',
+  frame: '#c5302c', frame2: '#2a2d33', tyre: '#24262b', rim: '#a9afb3', seat: '#26282d',
+  shirt: '#66798a', skin: '#bd855c', hair: '#1f1917', trousers: '#333842',
 };
 
 const _hip = new THREE.Vector3(), _ank = new THREE.Vector3(), _knee = new THREE.Vector3(), _dir = new THREE.Vector3(), _bend = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
-const THIGH = 0.57, SHIN = 0.56;   // leg lengths, hip to knee to ankle
+const THIGH = 0.63, SHIN = 0.62;   // leg lengths, hip to knee to ankle
 
 function cyl(a, b, r, color) {
   // cylinder from point a to point b
@@ -83,6 +84,7 @@ function wheel() {
 
 export class Cycle {
   constructor(scene) {
+    this.push = 0;
     this.root = new THREE.Group();        // position + heading
     this.body = new THREE.Group();        // lean + bounce
     this.root.add(this.body);
@@ -118,23 +120,21 @@ export class Cycle {
     // rider
     this.rider = new THREE.Group(); this.body.add(this.rider);
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.45, 4, 8), mat(C.shirt));
-    torso.position.set(0, 1.78, -0.12); torso.rotation.x = 0.45; torso.castShadow = true;
-    const headM = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), mat(C.skin)); headM.position.set(0, 2.32, 0.05); headM.castShadow = true;
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(C.hair)); hair.position.set(0, 2.36, 0.04);
+    torso.position.set(0, 1.84, -0.18); torso.rotation.x = 0.3; torso.castShadow = true;
+    const headM = new THREE.Mesh(new THREE.SphereGeometry(0.165, 12, 10), mat(C.skin)); headM.position.set(0, 2.48, 0.03); headM.castShadow = true;
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(C.hair)); hair.position.set(0, 2.5, 0.02);
     this.rider.add(torso, headM, hair,
-      cyl([0.2, 2.0, 0.02], [0.36, 1.6, 0.52], 0.06, C.shirt),
-      cyl([-0.2, 2.0, 0.02], [-0.36, 1.6, 0.52], 0.06, C.shirt));
-    // legs bend at the knee and follow the pedals every frame (see sync): shorts, shin, sock and trainer
+      cyl([0.23, 2.08, -0.08], [0.36, 1.6, 0.52], 0.055, C.shirt),
+      cyl([-0.23, 2.08, -0.08], [-0.36, 1.6, 0.52], 0.055, C.shirt));
+    // legs bend at the knee and follow the pedals every frame (see sync): long trousers and plain shoes
     this.legs = new THREE.Group(); this.body.add(this.legs);
     const add = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; this.legs.add(o); return o; };
     this.legParts = [0, 1].map(() => ({
-      thigh: add(new THREE.CylinderGeometry(0.088, 0.108, THIGH * 0.8, 14).translate(0, -THIGH * 0.1, 0), paint(C.shorts)),
-      thighSkin: add(new THREE.CylinderGeometry(0.066, 0.07, THIGH, 12), paint(C.skin, 0.7)),
-      knee: add(new THREE.SphereGeometry(0.068, 12, 8), paint(C.skin, 0.7)),
-      shin: add(new THREE.CylinderGeometry(0.044, 0.066, SHIN, 12), paint(C.skin, 0.7)),
-      sock: add(new THREE.CylinderGeometry(0.05, 0.054, 0.13, 12).translate(0, -SHIN / 2 + 0.06, 0), paint('#fbf7ee')),
-      shoe: add(new THREE.CapsuleGeometry(0.062, 0.14, 4, 12).rotateX(Math.PI / 2).scale(1, 0.85, 1).translate(0, 0, 0.05), paint('#f4f1ea', 0.6)),
-      sole: add(new THREE.BoxGeometry(0.11, 0.03, 0.25).translate(0, -0.05, 0.05), paint('#e8473a')),
+      thigh: add(new THREE.CylinderGeometry(0.104, 0.078, THIGH, 14), paint(C.trousers, 0.92)),
+      knee: add(new THREE.SphereGeometry(0.079, 12, 8), paint(C.trousers, 0.92)),
+      shin: add(new THREE.CylinderGeometry(0.077, 0.062, SHIN * 0.96, 14).translate(0, SHIN * 0.02, 0), paint(C.trousers, 0.92)),
+      shoe: add(new THREE.CapsuleGeometry(0.058, 0.15, 4, 12).rotateX(Math.PI / 2).scale(0.95, 0.85, 1).translate(0, 0, 0.05), paint('#45474b', 0.8)),
+      sole: add(new THREE.BoxGeometry(0.1, 0.026, 0.26).translate(0, -0.05, 0.05), paint('#cfcabd', 0.85)),
     }));
 
     // soft blob shadow helper so the cycle reads well even in building shadow
@@ -166,7 +166,7 @@ export class Cycle {
 
   reset(x, z, heading) {
     this.pos.set(x, z); this.h = heading; this.v = 0; this.lean = 0; this.wheelA = 0; this.pedalA = 0;
-    this.hop = 0; this.hopV = 0; this.turn = 0; this.stickMode = null;
+    this.hop = 0; this.hopV = 0; this.turn = 0; this.push = 0; this.stickMode = null;
     this.sync();
   }
 
@@ -206,16 +206,18 @@ export class Cycle {
       stickTurn = true;
     }
 
-    // speed
-    if (inp.brake) {
-      this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), T.brake * dt);
-    } else if (throttle > 0) {
-      this.v += throttle * T.accel * dt * (this.v < 0 ? 2 : 1);
-    } else if (throttle < 0) {
-      this.v += throttle * T.accel * dt * (this.v > 0 ? 2 : 0.6);
-    }
-    this.v -= this.v * T.drag * dt * (throttle === 0 ? 1 : 0.35);
+    // speed, like a real cycle: the first pedal strokes are slow and heavy, then it builds up and levels off.
+    // A stick pushed half way rides at half the speed. Pulling back while rolling forward is the brake.
+    const v0 = this.v;
+    if (inp.brake) this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), T.brake * dt);
+    else if (throttle * this.v < 0) { this.v += throttle * T.brake * dt; if (this.v * v0 < 0) this.v = 0; }
+    else if (throttle !== 0) {
+      const goal = throttle * (throttle > 0 ? T.maxSpeed : T.reverseSpeed), left = goal - this.v;
+      if (Math.abs(goal) > Math.abs(this.v)) this.v += left / (throttle > 0 ? T.pickUp : 0.9) * (T.firstPush + (1 - T.firstPush) * Math.min(1, Math.abs(this.v) / 2.5)) * dt;
+      else this.v += left * T.drag * dt;
+    } else this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), (Math.abs(this.v) * T.drag + 0.25) * dt);
     this.v = clamp(this.v, -T.reverseSpeed, T.maxSpeed);
+    this.push += (clamp((this.v - v0) / Math.max(dt, 1e-4) / 3.5, 0, 1) - this.push) * Math.min(1, dt * 5);   // how hard the rider is pedalling
 
     // steering: a bit of turning even when slow, full turning once moving
     // (with the stick it can swing round on the spot, so pointing anywhere works even from standstill)
@@ -293,21 +295,21 @@ export class Cycle {
     this.front.rotation.x = this.wheelA; this.rear.rotation.x = this.wheelA;
     this.front.rotation.y = clamp(this.turn * 0.25, -0.5, 0.5);
     this.crank.rotation.x = this.pedalA;
-    this.rider.rotation.x = Math.abs(this.v) > 6 ? 0.08 : 0;
+    this.rider.rotation.x = 0.03 + this.push * 0.11;   // leans into the first pedal strokes, sits up once rolling
     // legs: hip -> knee -> ankle. The knee sits where thigh and shin meet, always bending forward
     const ca = Math.cos(this.pedalA), sa = Math.sin(this.pedalA);
     this.legParts.forEach((L, i) => {
       const sd = i ? -1 : 1, x = sd * 0.2;
-      _hip.set(sd * 0.115, 1.4, -0.2);
+      _hip.set(sd * 0.1, 1.5, -0.26);
       _ank.set(x, 0.55 + sd * 0.22 * ca + 0.13, -0.05 + sd * 0.22 * sa - 0.03);
       _dir.subVectors(_ank, _hip); const d = Math.min(_dir.length(), THIGH + SHIN - 0.005); _dir.normalize();
       const along = (THIGH * THIGH - SHIN * SHIN + d * d) / (2 * d), out = Math.sqrt(Math.max(0, THIGH * THIGH - along * along));
       _bend.set(sd * 0.12, 0, 1); _bend.addScaledVector(_dir, -_bend.dot(_dir)).normalize();
       _knee.copy(_hip).addScaledVector(_dir, along).addScaledVector(_bend, out);
       const span = (o, a, b) => { o.position.addVectors(a, b).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(_up, _dir.subVectors(a, b).normalize()); };
-      span(L.thigh, _hip, _knee); L.thigh.position.addScaledVector(_dir, THIGH * 0.2); span(L.thighSkin, _hip, _knee);
+      span(L.thigh, _hip, _knee);
       L.knee.position.copy(_knee);
-      span(L.shin, _knee, _ank); L.sock.position.copy(L.shin.position); L.sock.quaternion.copy(L.shin.quaternion);
+      span(L.shin, _knee, _ank);
       L.shoe.position.set(_ank.x, _ank.y - 0.045, _ank.z + 0.01); L.sole.position.copy(L.shoe.position);
       L.shoe.rotation.x = L.sole.rotation.x = 0.12 * sa * sd;
     });

@@ -1,21 +1,21 @@
 // IISc Ride: entry point. Sets up the renderer, camera, light, world and cycle, then runs the game loop.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=261228224327';
-import { buildKnockables } from './knock.js?v=261228224327';
-import { buildFx } from './fx.js?v=261228224327';
-import { LEAF } from './foliage.js?v=261228224327';
-import { NIGHT } from './buildings.js?v=261228224327';
-import { Cycle } from './cycle.js?v=261228224327';
-import { Bird } from './bird.js?v=261228224327';
-import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=261228224327';
-import { g, roads, buildings, BOUNDS } from './data.js?v=261228224327';
-import { centroid } from './kit.js?v=261228224327';
-import { buildMinimap } from './minimap.js?v=261228224327';
-import { buildTraffic } from './traffic.js?v=261228224327';
-import { buildLife } from './life.js?v=261228224327';
-import { buildDayNight } from './daynight.js?v=261228224327';
-import { buildSound } from './sound.js?v=261228224327';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261228224327';
+import { buildWorld, SUN_OFFSET } from './world.js?v=270101200831';
+import { buildKnockables } from './knock.js?v=270101200831';
+import { buildFx } from './fx.js?v=270101200831';
+import { LEAF } from './foliage.js?v=270101200831';
+import { NIGHT } from './buildings.js?v=270101200831';
+import { Cycle } from './cycle.js?v=270101200831';
+import { Bird } from './bird.js?v=270101200831';
+import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=270101200831';
+import { g, roads, buildings, BOUNDS } from './data.js?v=270101200831';
+import { centroid } from './kit.js?v=270101200831';
+import { buildMinimap } from './minimap.js?v=270101200831';
+import { buildTraffic } from './traffic.js?v=270101200831';
+import { buildLife } from './life.js?v=270101200831';
+import { buildDayNight } from './daynight.js?v=270101200831';
+import { buildSound } from './sound.js?v=270101200831';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=270101200831';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -62,7 +62,6 @@ Object.assign(sun.shadow.camera, { left: -SB, right: SB, top: SB, bottom: -SB, n
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
-const SUN_OFFSET = new THREE.Vector3(-52, 50, -42);   // from the left and a little behind the default (south-facing) view, so we see the lit side
 
 // loading bar: each step lets the page paint, so the bar moves while the campus is built
 const loadBar = document.getElementById('load-fill'), loadMsg = document.getElementById('intro-status');
@@ -595,7 +594,7 @@ function autopilot(inp, dt) {
   const want2 = Math.atan2(ahead[0] - cycle.pos.x, ahead[1] - cycle.pos.y);
   const bend = Math.max(Math.abs(diff), Math.abs(Math.atan2(Math.sin(want2 - cycle.h), Math.cos(want2 - cycle.h))));
   inp.throttle = bend > 0.9 ? 0.25 : bend > 0.45 ? 0.5 : 0.85;
-  inp.brake = bend > 0.6 && cycle.v > 6;
+  inp.brake = bend > 0.6 && cycle.v > 5;
   if (Math.abs(cycle.v) < 0.6) { stuckT += dt; if (stuckT > 1.5) { stuckT = 0; stuckCount++; wp += 2; backT = 0.7; window.__stuckAt = (window.__stuckAt || []).concat([[Math.round(cycle.pos.x / 0.5), Math.round(cycle.pos.y / 0.5 + 390)]]); } } else stuckT = 0;
   window.__demo = { wp, of: ROUTE.length, pos: [+cycle.pos.x.toFixed(1), +cycle.pos.y.toFixed(1)], stuck: stuckCount, near: nearShown };
   dbg.textContent = `demo ${wp}/${ROUTE.length}  real (${(cycle.pos.x / 0.5).toFixed(0)}, ${(cycle.pos.y / 0.5 + 390).toFixed(0)})  v ${cycle.v.toFixed(1)}  stuck ${stuckCount} ${(window.__stuckAt || []).slice(-2).join(' ')}  near: ${nearShown || '-'}`;
@@ -726,4 +725,4 @@ startBtn.disabled = false;
 window.__iiscRideReady = true;
 
 // handy for debugging in the browser console
-window.__iiscRide = { THREE, scene, camera, cycle, world, input, renderer, knock, ao: () => !!composer, bird, setView, cam: () => ({ view, yaw: +camYaw.toFixed(2), pitch: +camPitch.toFixed(2), zoom: +zoom.toFixed(2), v: +cycle.v.toFixed(1), h: +cycle.h.toFixed(2) }) };
+window.__iiscRide = { settle: () => { introT = 1; for (let i = 0; i < 80; i++) placeCamera(0.1); }, THREE, scene, camera, cycle, world, input, renderer, knock, ao: () => !!composer, bird, setView, cam: () => ({ view, yaw: +camYaw.toFixed(2), pitch: +camPitch.toFixed(2), zoom: +zoom.toFixed(2), v: +cycle.v.toFixed(1), h: +cycle.h.toFixed(2) }) };

@@ -1,9 +1,9 @@
 // The painted ground. The aerial view says where there is grass, sand, bare red earth or paving; here it is repainted in
 // the map's own few colours, so it looks drawn rather than photographed. The grass (src/grass.js) reads the same picture.
 import * as THREE from 'three';
-import { groundTex, roads, buildings } from './data.js?v=261228224327';
-import { paintGround } from './art.js?v=261228224327';
-import { isTouch } from './controls.js?v=261228224327';
+import { groundTex, roads, buildings } from './data.js?v=270101200831';
+import { paintGround } from './art.js?v=270101200831';
+import { isTouch } from './controls.js?v=270101200831';
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const LAWN = [hex('#6b9a45'), hex('#93b957')], SAND = [hex('#d9a068'), hex('#f0cd96')], PAVE = [hex('#b3a792'), hex('#d8ccb6')];

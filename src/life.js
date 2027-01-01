@@ -3,9 +3,9 @@
 // it is moved to a fresh spot near the camera. Every body part is one instanced mesh, so the whole crowd
 // costs a dozen draw calls.
 import * as THREE from 'three';
-import { roads, buildings } from './data.js?v=261228224327';
-import { isTouch } from './controls.js?v=261228224327';
-import { pointInPoly } from './util.js?v=261228224327';
+import { roads, buildings } from './data.js?v=270101200831';
+import { isTouch } from './controls.js?v=270101200831';
+import { pointInPoly } from './util.js?v=270101200831';
 
 const N_PEOPLE = isTouch ? 28 : 46, N_DOGS = isTouch ? 8 : 12, R0 = 70, R_SPAWN0 = 55;
 // zoomed out in explore mode the crowd spreads over the whole view: bigger radius, more of them (up to these)
