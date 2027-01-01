@@ -2,22 +2,23 @@
 // small props, floating name boards, sky and clouds.
 // Everything is in GAME UNITS (1 unit = 2 real metres); src/data.js already holds them that way.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildings, roads, lawns, treeSpecies, groundTex, BOUNDS } from './data.js?v=270101200831';
-import { trees, FORECOURT } from './art.js?v=270101200831';
-import { pointInPoly } from './util.js?v=270101200831';
-import { loadGround } from './ground.js?v=270101200831';
-import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=270101200831';
-import { buildBuildings } from './buildings.js?v=270101200831';
-import { buildProps } from './props.js?v=270101200831';
-import { buildLabels } from './labels.js?v=270101200831';
-import { fluff, blossoms, leafMaterial, farCrown, seeThrough } from './foliage.js?v=270101200831';
-import { buildGreens } from './greens.js?v=270101200831';
-import { buildNightLights } from './heritage.js?v=270101200831';
-import { buildGrass } from './grass.js?v=270101200831';
-import { LEAF } from './foliage.js?v=270101200831';
-import { isTouch } from './controls.js?v=270101200831';
-import { loadModel, modelParts } from './models.js?v=270101200831';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildings, lawns, treeSpecies, groundTex, BOUNDS } from './data.js?v=270101203338';
+import { trees } from './art.js?v=270101203338';
+import { pointInPoly } from './util.js?v=270101203338';
+import { loadGround } from './ground.js?v=270101203338';
+import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=270101203338';
+import { buildBuildings } from './buildings.js?v=270101203338';
+import { buildProps } from './props.js?v=270101203338';
+import { buildLabels } from './labels.js?v=270101203338';
+import { fluff, blossoms, leafMaterial, farCrown, seeThrough, barkMaterial, SEE_THROUGH } from './foliage.js?v=270101203338';
+import { buildWays } from './ways.js?v=270101203338';
+import { buildGreens } from './greens.js?v=270101203338';
+import { buildNightLights } from './heritage.js?v=270101203338';
+import { buildGrass } from './grass.js?v=270101203338';
+import { LEAF } from './foliage.js?v=270101203338';
+import { isTouch } from './controls.js?v=270101203338';
+import { loadModel, modelParts } from './models.js?v=270101203338';
 
 export const COLORS = {
   grass: '#98c662', grassEdge: '#8cba50', lawn: '#a9d372', dirt: '#c9a777', play: '#e6c995', clay: '#e2b45a',
@@ -26,27 +27,6 @@ export const COLORS = {
 
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
-
-// Flat ribbon along a polyline (roads, kerbs, paths), with round joints.
-function ribbon(pts, w, y) {
-  const parts = [];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-    const len = Math.hypot(bx - ax, bz - az);
-    if (len < 0.01) continue;
-    const p = new THREE.PlaneGeometry(len, w);
-    p.rotateX(-Math.PI / 2);
-    p.rotateY(-Math.atan2(bz - az, bx - ax));
-    p.translate((ax + bx) / 2, y, (az + bz) / 2);
-    parts.push(p);
-  }
-  for (const [x, z] of pts) {
-    const c = new THREE.CircleGeometry(w / 2, 14);
-    c.rotateX(-Math.PI / 2); c.translate(x, y, z);
-    parts.push(c);
-  }
-  return mergeGeometries(parts);
-}
 
 function ground(root, painted) {
   // plain grass to the horizon; the campus itself is the painted ground below
@@ -63,7 +43,19 @@ function ground(root, painted) {
     geo.rotateX(-Math.PI / 2); geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
     painted.then((g) => {
       if (!g) return;
-      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: g.map }));
+      const gm = new THREE.MeshLambertMaterial({ map: g.map });
+      gm.onBeforeCompile = (sh) => {
+        sh.vertexShader = 'varying vec2 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position.xz;');
+        sh.fragmentShader = `varying vec2 vW;
+          float gh(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+          float gn(vec2 p){ vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1.0, 0.0)), f.x), mix(gh(i + vec2(0.0, 1.0)), gh(i + vec2(1.0, 1.0)), f.x), f.y); }\n` + sh.fragmentShader
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            { float px = fwidth(vW.x) + fwidth(vW.y), fine = 1.0 - smoothstep(0.03, 0.16, px), mid = 1.0 - smoothstep(0.2, 0.9, px);
+              float a = gn(vW * vec2(13.0, 11.0)) * 0.55 + gn(vW * vec2(29.0, 33.0) + 5.0) * 0.45, b = gn(vW * 1.9 + 3.0) * 0.6 + gn(vW * 0.57) * 0.4;
+              diffuseColor.rgb *= (1.0 + (a - 0.5) * 0.55 * fine) * (1.0 + (b - 0.5) * 0.26 * mid); }`)
+          .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vec3(1.06, 1.01, 0.88);');
+      };
+      const m = new THREE.Mesh(geo, gm);
       m.position.y = 0.012; m.receiveShadow = true; root.add(m);
     });
   }
@@ -76,41 +68,6 @@ function ground(root, painted) {
   }
 }
 
-// the parts of a path that lie outside a clearing (the sand in front of the Main Building is one open space)
-function outside(pts, poly) {
-  if (!pts.some(([x, z]) => pointInPoly(x, z, poly))) return [pts];
-  const runs = []; let run = [];
-  const step = (x, z) => { if (!pointInPoly(x, z, poly)) run.push([x, z]); else if (run.length) { runs.push(run); run = []; } };
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5));
-    for (let k = 0; k < n; k++) step(ax + (bx - ax) * k / n, az + (bz - az) * k / n);
-  }
-  step(...pts[pts.length - 1]); if (run.length) runs.push(run);
-  return runs.filter((r) => r.length > 3).map((r) => [r[0], ...r.slice(1, -1).filter((_, i) => i % 6 === 5), r[r.length - 1]]);
-}
-
-function roadNetwork(root) {
-  const kerbGeo = [], roadGeo = [], hwGeo = [], footGeo = [], dashes = [];
-  for (const r of roads) {
-    if (r.kind === 'foot') { for (const run of outside(r.pts, FORECOURT)) footGeo.push(ribbon(run, r.w, 0.03)); continue; }
-    if (r.kind === 'highway') { hwGeo.push(ribbon(r.pts, r.w, 0.03)); continue; }
-    kerbGeo.push(ribbon(r.pts, r.w + 0.5, 0.035));
-    roadGeo.push(ribbon(r.pts, r.w, 0.045));
-    if (r.kind === 'main') {
-      for (let i = 0; i < r.pts.length - 1; i++) {
-        const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1];
-        const len = Math.hypot(bx - ax, bz - az), ang = -Math.atan2(bz - az, bx - ax);
-        for (let d = 1.5; d < len - 0.8; d += 3.2) { const t = d / len; dashes.push([ax + (bx - ax) * t, az + (bz - az) * t, ang]); }
-      }
-    }
-  }
-  const add = (geos, color, off) => { if (!geos.length) return; const m = new THREE.Mesh(mergeGeometries(geos), flatMat(color, off)); m.receiveShadow = true; root.add(m); };
-  add(footGeo, COLORS.foot, 1); add(hwGeo, COLORS.highway, 2); add(kerbGeo, COLORS.roadEdge, 3); add(roadGeo, COLORS.road, 4);   // paths pass under the roads
-  const dashMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.4, 0.16).rotateX(-Math.PI / 2), flatMat(COLORS.dash, 6), dashes.length);
-  dashes.forEach(([x, z, a], i) => { _q.setFromAxisAngle(UP, a); _m4.compose(_p.set(x, 0.055, z), _q, _s.set(1, 1, 1)); dashMesh.setMatrixAt(i, _m4); });
-  dashMesh.receiveShadow = true; root.add(dashMesh);
-}
-
 // ---------------------------------------------------------------- trees + petals
 // Every tree is one of ~20 IISc species (src/data.js treeSpecies; most roads are named after theirs).
 // A species = a Blender-made shape (models/tree_*.glb, whose crown faces carry light/dark leaf tones)
@@ -119,24 +76,25 @@ function roadNetwork(root) {
 //   m: model, k: size, sx/sy: wider/taller, leaf/bark/fl: colours, bloom: months (0 = Jan),
 //   mix: how far the crown turns to the flower colour at full bloom, petals: drops petals
 const SPECIES = {
-  rain:       { m: 'tree_rain', k: 0.72, leaf: '#3a6a2b', bark: '#5b4232', bloom: [2, 3, 4], fl: '#f7a9cb', mix: 0.08 },
-  gulmohar:   { m: 'tree_gulmohar', k: 0.66, leaf: '#4b7a30', bark: '#6b4d3a', bloom: [3, 4, 5], fl: '#ff5520', mix: 0.8, petals: true },
-  jacaranda:  { m: 'tree_gulmohar', k: 0.6, sy: 1.15, leaf: '#4f7d3c', bark: '#6a5a4c', bloom: [2, 3, 4], fl: '#9c7ae6', mix: 0.82, petals: true },
+  rain:       { m: ['tree_rain', 'tree_rain2'], k: 0.72, leaf: '#568438', bark: '#4b433b', bloom: [2, 3, 4], fl: '#f7a9cb', mix: 0.08 },
+  gulmohar:   { m: ['tree_rain2', 'tree_rain'], k: 0.66, leaf: '#62903a', bark: '#5f5347', bloom: [3, 4, 5], fl: '#ff5520', mix: 0.8, petals: true },
+  jacaranda:  { m: 'tree_rain2', k: 0.6, sy: 1.15, leaf: '#5c8a40', bark: '#5d5248', bloom: [2, 3, 4], fl: '#9c7ae6', mix: 0.82, petals: true },
   mango:      { m: 'tree_dome', k: 0.7, leaf: '#2e5a26', bark: '#4d3a2e', bloom: [0, 1], fl: '#eadf9e', mix: 0.06 },
-  mahogany:   { m: 'tree_dome', k: 0.68, sy: 1.3, leaf: '#335f29', bark: '#5a4436' },
+  mahogany:   { m: 'tree_vase', k: 0.68, sy: 1.05, leaf: '#477735', bark: '#443c36' },
   mahua:      { m: 'tree_dome', k: 0.7, sy: 0.95, leaf: '#3a6530', bark: '#4f4238' },
-  copperpod:  { m: 'tree_dome', k: 0.74, sx: 1.12, leaf: '#356329', bark: '#5e4a3c', bloom: [3, 4, 5], fl: '#f6c52e', mix: 0.1 },
-  tulip:      { m: 'tree_dome', k: 0.64, sx: 0.85, sy: 1.3, leaf: '#33642e', bark: '#6a5848', bloom: [10, 11, 0, 1, 2], fl: '#ff4b1d', mix: 0, petals: true },
+  copperpod:  { m: ['tree_vase', 'tree_rain'], k: 0.74, sx: 1.08, leaf: '#4c7d36', bark: '#51483e', bloom: [3, 4, 5], fl: '#f6c52e', mix: 0.1 },
+  tulip:      { m: 'tree_vase', k: 0.64, sx: 0.85, sy: 1.15, leaf: '#3f7034', bark: '#6a5848', bloom: [10, 11, 0, 1, 2], fl: '#ff4b1d', mix: 0, petals: true },
   ashoka:     { m: 'tree_ashoka', k: 0.8, leaf: '#284f24', bark: '#4f4033' },
   eucalyptus: { m: 'tree_tall', k: 0.78, leaf: '#738858', bark: '#e4ddd0' },
   silveroak:  { m: 'tree_tall', k: 0.74, sx: 0.8, leaf: '#5d7550', bark: '#4b4038', bloom: [2, 3], fl: '#f2a72e', mix: 0.35 },
-  arjuna:     { m: 'tree_dome', k: 0.76, sx: 1.15, sy: 1.22, leaf: '#335c29', bark: '#d3cab9' },
+  arjuna:     { m: 'tree_vase', k: 0.76, sx: 1.05, sy: 1.1, leaf: '#4a7638', bark: '#a99f8e' },
   bauhinia:   { m: 'tree_open', k: 0.82, leaf: '#4f823a', bark: '#6a5444', bloom: [9, 10, 11, 0], fl: '#dc86c8', mix: 0.45, petals: true },
   tabebuia:   { m: 'tree_open', k: 0.85, sy: 1.1, leaf: '#456f35', bark: '#6d6259', bloom: [0, 1, 2], fl: '#ff93c6', mix: 0.88, petals: true },
   acacia:     { m: 'tree_open', k: 0.92, sx: 1.12, leaf: '#55713a', bark: '#5e5246' },
   banyan:     { m: 'tree_banyan', k: 0.72, leaf: '#2f5c25', bark: '#7a6a58' },
   kadamba:    { m: 'tree_kadamba', k: 0.7, leaf: '#3a692c', bark: '#6d6050', bloom: [5, 6, 7], fl: '#f4a43a', mix: 0.1 },
-  parkia:     { m: 'tree_rain', k: 0.62, sy: 1.3, leaf: '#41712f', bark: '#6a5a4a' },
+  parkia:     { m: 'tree_rain', k: 0.62, sy: 1.3, leaf: '#568438', bark: '#5d5145' },
+  slim:       { m: 'tree_slim', k: 1, leaf: '#5b8a3c', bark: '#4f473d' },   // the young woods along the inner roads (src/art.js)
   tala:       { m: 'tree_tala', k: 0.8, leaf: '#3d6832', bark: '#3f3a35' },
   coconut:    { m: 'palm', k: 1.05, leaf: '#4f8036', bark: '#7a6650' },
   pine:       { m: 'tree_pine', k: 1, leaf: '#2b4d38', bark: '#5a4a3e' },
@@ -145,7 +103,7 @@ const SPECIES = {
   bamboo:     { m: 'bamboo', k: 0.8, leaf: '#5a8837', bark: '#9aa84f' },
 };
 // each model's crown radius and full height (model units), to size a model to a tree's real crown
-const MODEL_R = { tree_rain: [3.9, 7.0], tree_gulmohar: [3.9, 6.1], tree_dome: [3.2, 7.1], tree_ashoka: [1.25, 8.4], tree_tall: [2.75, 11.1],
+const MODEL_R = { tree_rain: [4.1, 6.8], tree_rain2: [3.9, 6.8], tree_vase: [3.9, 7.4], tree_slim: [2.3, 7.9], tree_gulmohar: [3.9, 6.1], tree_dome: [3.2, 7.1], tree_ashoka: [1.25, 8.4], tree_tall: [2.75, 11.1],
   tree_open: [2.15, 5.3], tree_banyan: [6.9, 8.2], tree_kadamba: [2.95, 9.5], tree_tala: [1.8, 10.5], tree_pine: [1.3, 15], tree_fig: [4.0, 6.6], tree_bare: [2.9, 3.6], bamboo: [2.85, 6.7], palm: [2.15, 6.0] };
 const MAX_H = { pine: 19, fig: 8.5, bare: 6.6, rain: 12.5, mahogany: 11.5, ashoka: 6.5, tala: 8, coconut: 7, bamboo: 6, eucalyptus: 10.5, silveroak: 9.5, kadamba: 9 };   // tallest (game units)
 // Bengaluru is green all year, so the campus is too. Only ?month=4 (say) shows what flowers in that month.
@@ -158,8 +116,10 @@ function bloomOf(sp) {   // 0 (not flowering) .. 1 (peak); the first and last mo
 
 // how each crown is made leafy: card size (model units), how densely, how round (see src/foliage.js)
 const FLUFF = {
-  tree_rain: { size: 0.95, cover: 2.0, round: 0.35 }, tree_gulmohar: { size: 1.1, cover: 2.1, round: 0.35 }, tree_dome: { size: 0.9, cover: 2.2, round: 0.22 }, tree_fig: { size: 0.95, cover: 1.9, round: 0.3 },
-  tree_open: { size: 0.62, cover: 2.2, round: 0.2 }, tree_banyan: { size: 1.7, cover: 2.1, round: 0.35 }, tree_kadamba: { size: 1.1, cover: 2.1, round: 0.4 },
+  tree_rain: { size: 0.86, cover: 1.25, round: 0.3, solid: false, kind: 'fine' }, tree_rain2: { size: 0.86, cover: 1.25, round: 0.3, solid: false, kind: 'fine' },
+  tree_vase: { size: 0.8, cover: 1.15, round: 0.3, solid: false }, tree_slim: { size: 0.8, cover: 1.3, round: 0.3, solid: false },
+  tree_gulmohar: { size: 1.1, cover: 2.1, round: 0.35 }, tree_dome: { size: 0.9, cover: 2.2, round: 0.22 }, tree_fig: { size: 0.95, cover: 1.9, round: 0.3 },
+  tree_open: { size: 0.62, cover: 2.2, round: 0.2, solid: false }, tree_banyan: { size: 1.7, cover: 2.1, round: 0.35 }, tree_kadamba: { size: 1.1, cover: 2.1, round: 0.4 },
   tree_tall: { size: 0.95, cover: 2.1, round: 0.35 }, tree_ashoka: { size: 0.7, cover: 2.1, round: 0.55 },
 };
 
@@ -177,6 +137,7 @@ function addWind(material, amp) {
       float wk = max(position.y - 1.2, 0.0) * ${amp.toFixed(4)};
       transformed.x += sin(uWind * 1.6 + wp.x * 0.31 + wp.y * 0.23 + position.y * 0.7) * wk;
       transformed.z += cos(uWind * 1.25 + wp.x * 0.19 - wp.y * 0.29 + position.x * 0.6) * wk * 0.7;`);
+    sh.uniforms.uSee = LEAF.see; sh.fragmentShader = 'uniform vec4 uSee;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', SEE_THROUGH);   // pines and palms thin out in front of you too
   };
   material.customProgramCacheKey = () => 'wind' + amp;
 }
@@ -197,20 +158,20 @@ function buildTrees(root) {
   // per-tree record: where, how big, which way it faces, its leaf tint
   // trees[i][2] is the crown radius (game units) seen on the aerial view; the model is scaled to it
   const base = trees.map(([x, z, cr], i) => {
-    const sp = spOf(i);
-    const [mr, mh] = MODEL_R[sp.m] || [3, 7];
+    const sp = spOf(i), m = Array.isArray(sp.m) ? sp.m[i % sp.m.length] : sp.m;
+    const [mr, mh] = MODEL_R[m] || [3, 7];
     const ks = THREE.MathUtils.clamp(cr / (mr * (sp.sx || 1)), 0.45, Math.min(2.4, (MAX_H[treeSpecies[trees[i][3]]] || 10.5) / (mh * (sp.sy || 1))));
     const sx = ks * (sp.sx || 1), sy = ks * (sp.sy || 1);
-    const q = new THREE.Quaternion().setFromAxisAngle(UP, (i * 2.399) % (Math.PI * 2));
+    const q = new THREE.Quaternion().setFromAxisAngle(UP, trees[i][4] !== undefined ? trees[i][4] : (i * 2.399) % (Math.PI * 2));
     // each tree a little lighter/darker and warmer/cooler than its neighbours
     const h = Math.sin(i * 12.9898) * 43758.5453, r = h - Math.floor(h);
     const bl = bloomOf(sp);
     const h2 = Math.sin(i * 78.233) * 43758.5453, r2 = h2 - Math.floor(h2);
     color.set(sp.leaf).offsetHSL(-0.018 + (r - 0.5) * 0.05, 0.02 + (r2 - 0.5) * 0.08, 0.05 + (r2 - 0.5) * 0.06);
     if (bl && sp.mix) { flower.set(sp.fl).offsetHSL((r - 0.5) * 0.03, 0, (r2 - 0.5) * 0.08); if (sp.mix > 0.4) color.copy(flower).lerp(_leafC.set(sp.leaf), (1 - sp.mix) * 0.4); else color.lerp(flower, sp.mix * bl); }
-    return { x, z, sp, sx, sy, ks, q, leaf: color.clone(), bloom: bl };
+    return { x, z, sp, m, sx, sy, ks, q, leaf: color.clone(), bloom: bl };
   });
-  const colliders = base.map((t) => ({ x: t.x, z: t.z, r: (t.sp.m === 'tree_banyan' ? 0.8 : 0.3) * t.ks + 0.1 }));
+  const colliders = base.map((t) => ({ x: t.x, z: t.z, r: (t.m === 'tree_banyan' ? 0.8 : 0.3) * t.ks + 0.1 }));
 
   // ---- stand-in blob trees (shown until the models load, or if they can't): darker, species colours
   const trunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 1, 6); trunkGeo.translate(0, 0.5, 0);
@@ -224,11 +185,11 @@ function buildTrees(root) {
   const crowns = new THREE.InstancedMesh(crownGeo, new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), n);
   trunks.castShadow = crowns.castShadow = true; crowns.receiveShadow = true;
   base.forEach((t, i) => {
-    const s = t.ks, wide = t.sp.m === 'tree_rain' || t.sp.m === 'tree_banyan', flat = t.sp.m === 'tree_gulmohar';
+    const s = t.ks, wide = t.m === 'tree_rain' || t.m === 'tree_banyan', flat = t.m === 'tree_gulmohar';
     const trunkH = (wide ? 2.8 : 1.9) * s;
     _m4.compose(_p.set(t.x, 0, t.z), _q.identity(), _s.set(s, trunkH, s)); trunks.setMatrixAt(i, _m4);
     if (wide) _s.set(3.1 * s, 1.2 * s, 3.1 * s); else if (flat) _s.set(2.0 * s, 1.25 * s, 2.0 * s);
-    else if (t.sp.m === 'tree_ashoka') _s.set(0.9 * s, 3.2 * s, 0.9 * s); else _s.set(1.45 * s, 1.65 * s, 1.45 * s);
+    else if (t.m === 'tree_ashoka') _s.set(0.9 * s, 3.2 * s, 0.9 * s); else _s.set(1.45 * s, 1.65 * s, 1.45 * s);
     _m4.compose(_p.set(t.x, trunkH + _s.y * 0.55, t.z), t.q, _s); crowns.setMatrixAt(i, _m4);
     crowns.setColorAt(i, t.leaf);
   });
@@ -236,21 +197,23 @@ function buildTrees(root) {
 
   // ---- the real trees: per model, one instanced mesh per part (bark, leaves, flowers, ...)
   const groups = {};   // model name -> { list: [tree index], parts: [{ im, role }] }
-  base.forEach((t, i) => { (groups[t.sp.m] = groups[t.sp.m] || { list: [], parts: [] }).list.push(i); });
+  base.forEach((t, i) => { (groups[t.m] = groups[t.m] || { list: [], parts: [] }).list.push(i); });
   let ready = false;
   Promise.all(Object.keys(groups).map((name) => loadModel(name).then((m) => [name, m]))).then((loaded) => {
     if (loaded.some(([, m]) => !m)) return;   // keep the stand-ins
     for (const [name, model] of loaded) {
       const grp = groups[name];
       let crownR = 0;
-      for (const part of modelParts(model)) {
+      const parts = modelParts(model), twoBarks = parts.some((p) => p.part === 'trunk_lo');
+      for (const part of parts) {
         const matName = part.material.name || '';
         const role = part.part === 'flowers' ? 'flowers' : part.part === 'crown' ? 'crown' : matName === 'bark' ? 'bark' : 'other';
-        const leafy = (role === 'crown' || role === 'flowers') && FLUFF[name];
-        const material = leafy ? leafMaterial({ windUniform: WIND, wind: 0.009 }) : part.material.clone();
+        const leafy = (role === 'crown' || role === 'flowers') && FLUFF[name], simple = part.part === 'trunk_lo';   // the few-sided trunk of trees further away
+        const material = leafy ? leafMaterial({ windUniform: WIND, wind: 0.009, kind: leafy.kind }) : role === 'bark' ? barkMaterial() : part.material.clone();
+        if (role === 'bark') { for (const k of ['normal', 'uv', 'color']) part.geo.deleteAttribute(k); part.geo = mergeVertices(part.geo, 1e-3); part.geo.computeVertexNormals(); }   // round, not faceted
         if (role !== 'other') material.color.set('#ffffff');   // the instance colour carries the species colour
         if (role === 'flowers' && !grp.list.some((i) => base[i].bloom)) continue;   // nothing of this kind is in flower
-        if (role === 'bark') seeThrough(material);
+        if (role === 'other') seeThrough(material);
         const solid = part.geo;
         if (leafy && role === 'flowers') part.geo = blossoms(part.geo, leafy.size * 0.42);
         else if (leafy) part.geo = fluff(solid, { ...leafy, cover: leafy.cover * (isTouch ? 0.9 : 1.25), max: isTouch ? 330 : 620 });
@@ -264,12 +227,12 @@ function buildTrees(root) {
           const bb = part.geo.boundingBox;
           crownR = Math.max(crownR, bb.max.x, -bb.min.x, bb.max.z, -bb.min.z);
           if (leafy) {   // a little further away: the same crown with a few big leaf cards
-            const im2 = new THREE.InstancedMesh(fluff(solid, { ...leafy, size: leafy.size * 1.7, cover: leafy.cover * 0.55, max: isTouch ? 45 : 80 }), material, grp.list.length);
+            const im2 = new THREE.InstancedMesh(fluff(solid, leafy.solid === false ? { ...leafy, size: leafy.size * 1.8, cover: 9, max: isTouch ? 64 : 110 } : { ...leafy, size: leafy.size * 1.7, cover: leafy.cover * 0.55, max: isTouch ? 45 : 80 }), material, grp.list.length);
             im2.castShadow = true; im2.frustumCulled = false; for (let j = 0; j < grp.list.length; j++) im2.setColorAt(j, color.set('#ffffff'));
             grp.parts.push({ im: im2, role: 'crown', ring: 1 }); root.add(im2);
           }
         }
-        grp.parts.push({ im, role, ring: leafy && role === 'crown' ? 0 : -1 });
+        grp.parts.push({ im, role, ring: simple ? 1 : (leafy && role === 'crown') || (role === 'bark' && twoBarks) ? 0 : -1 });
         root.add(im);
       }
       grp.crownR = crownR;
@@ -277,7 +240,7 @@ function buildTrees(root) {
     // a soft pool of shade under every crown (the sun's shadow alone leaves trees looking pasted on)
     const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), shadePoolMat(), n);
     base.forEach((t, i) => {
-      const r = groups[t.sp.m].crownR * t.sx * 0.8;
+      const r = groups[t.m].crownR * t.sx * 0.8;
       _m4.compose(_p.set(t.x, 0.07, t.z), _q.identity(), _s.set(r, 1, r)); pool.setMatrixAt(i, _m4);
     });
     pool.renderOrder = 1; root.add(pool);
@@ -290,12 +253,13 @@ function buildTrees(root) {
   let packed = null;
   const FULL = isTouch ? 30 : 58;
   function pack(cx, cz, R) {
-    for (const grp of Object.values(groups)) {
+    for (const [name, grp] of Object.entries(groups)) {
+      const slim = name === 'tree_slim', RR = slim ? Math.min(R * R, 74 * 74) : R * R, FF = slim ? FULL * FULL * 0.3 : FULL * FULL;
       for (const { im, role, ring } of grp.parts) {
         let j = 0;
         for (const i of grp.list) {
           const t = base[i], d2 = (t.x - cx) ** 2 + (t.z - cz) ** 2;
-          if (d2 > R * R || (ring >= 0 && (d2 < FULL * FULL) !== (ring === 0)) || (role === 'flowers' && !t.bloom)) continue;
+          if (d2 > RR || (ring >= 0 && (d2 < FF) !== (ring === 0)) || (role === 'flowers' && !t.bloom)) continue;
           _m4.compose(_p.set(t.x, 0, t.z), t.q, _s.set(t.sx, t.sy, t.sx)); im.setMatrixAt(j, _m4);
           if (role === 'crown') im.setColorAt(j, t.leaf);
           else if (role === 'flowers') im.setColorAt(j, color.set(t.sp.fl));
@@ -311,7 +275,7 @@ function buildTrees(root) {
     // far trees: everything outside the detailed radius, as one simple crown each (one draw call)
     let j = 0;
     for (let i = 0; i < base.length; i++) {
-      const t = base[i];
+      const t = base[i]; if (t.m === 'tree_slim') continue;
       if (Math.abs(t.x - cx) <= R * 0.92 && Math.abs(t.z - cz) <= R * 0.92 && (t.x - cx) ** 2 + (t.z - cz) ** 2 <= (R * 0.92) ** 2) continue;
       const r = farR[i];
       if (farMax && ((t.x - cx) ** 2 + (t.z - cz) ** 2 > farMax * farMax)) continue;   // lost in the haze anyway
@@ -440,7 +404,7 @@ export function buildWorld(scene) {
   scene.add(root);
   const painted = loadGround();
   ground(root, painted);
-  roadNetwork(root);
+  const ways = buildWays(root, WIND);
 
   // soft dark ring at the foot of every building (contact shadow)
   const ao = mergeGeometries(buildings.filter((b) => b.kind !== 'construction').map((b) => contactShadowGeo(b.poly, 1.1)));
@@ -463,7 +427,7 @@ export function buildWorld(scene) {
       const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]);
       return { poly, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
     }),
-    circles: [...treeColliders, ...props.colliders],
+    circles: [...treeColliders, ...props.colliders, ...ways.colliders],
   };
 
   return {
@@ -474,7 +438,7 @@ export function buildWorld(scene) {
     update(dt, time, px, pz, cam, labelRange = 1, eye = { horizon: 0, eyeY: 1 }) {
       WIND.value = time; updatePetals(dt, time); updateSky(dt, cam, !!cam && cam.y > 66 + eye.eyeY); b.update(dt, time);
       const reach = Math.max(labelRange, 1 + eye.horizon * (eye.touch ? 0.35 : 0.9));
-      b.setNear(px, pz, reach); props.update(px, pz, labelRange); greens.update(px, pz); nightLights();
+      b.setNear(px, pz, reach); props.update(px, pz, labelRange); greens.update(px, pz); ways.update(px, pz, labelRange > 1.6); nightLights();
       if (cam) updateTrees(cam, px, pz, dt, eye);
       grass.update(time, px, pz, eye.reach || 60, eye.onGround, eye.px || 600, 0.35 + 0.65 * LEAF.light.value);
       return updateLabels(px, pz, labelRange, 1 - 0.62 * eye.horizon, cam);

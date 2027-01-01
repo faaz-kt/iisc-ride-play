@@ -1,14 +1,14 @@
 // Small green things that make old stone look lived with: figs and ferns that have seeded themselves on the Main
 // Building's tower and ledges, clipped bushes along its foot, and undergrowth below the trees round it.
 import * as THREE from 'three';
-import { fluff, leafMaterial } from './foliage.js?v=270101200831';
-import { groves } from './art.js?v=270101200831';
-import { isTouch } from './controls.js?v=270101200831';
+import { fluff, leafMaterial } from './foliage.js?v=270101203338';
+import { groves } from './art.js?v=270101203338';
+import { isTouch } from './controls.js?v=270101203338';
 
 function rnd(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
 
 // one leafy ball, about 1 unit in radius, used at many sizes
-function puff(detail, cards, size) {
+export function puff(detail, cards, size) {
   const g = new THREE.IcosahedronGeometry(0.82, detail).toNonIndexed(), p = g.attributes.position, c = [];
   for (let i = 0; i < p.count; i++) { const t = 0.66 + 0.34 * (p.getY(i) * 0.5 + 0.5); c.push(t * 0.96, t, t * 0.9); }
   g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));

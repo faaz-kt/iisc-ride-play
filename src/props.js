@@ -3,13 +3,13 @@
 // Everything that repeats (cycles, lamps...) is instanced so tablets stay smooth.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat, box, cyl, shadowed, signBoard, centroid, faceToward, edgeNormal, area } from './kit.js?v=270101200831';
-import { trees, CLEAR } from './art.js?v=270101200831';
-import { points, roads, buildings, lawns, BOUNDARY, g } from './data.js?v=270101200831';
-import { isTouch } from './controls.js?v=270101200831';
-import { pointInPoly } from './util.js?v=270101200831';
-import { loadModel, instanceModel } from './models.js?v=270101200831';
-import { NIGHT } from './buildings.js?v=270101200831';
+import { mat, box, cyl, shadowed, signBoard, centroid, faceToward, edgeNormal, area, FONT } from './kit.js?v=270101203338';
+import { trees, CLEAR } from './art.js?v=270101203338';
+import { points, roads, buildings, lawns, BOUNDARY, g } from './data.js?v=270101203338';
+import { isTouch } from './controls.js?v=270101203338';
+import { pointInPoly } from './util.js?v=270101203338';
+import { loadModel, instanceModel } from './models.js?v=270101203338';
+import { NIGHT } from './buildings.js?v=270101203338';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
@@ -379,19 +379,19 @@ function parked(root, colliders) {
 function lamps(root, colliders) {
   const spots = [];
   for (const r of roads) {
-    if (r.kind !== 'main') continue;
-    let carry = 0, side = 1;
+    if (r.kind !== 'main' || r.garden) continue;
+    const grey = r.earth || r.walk === 'bands'; let carry = 0, side = 1;
     for (let i = 0; i < r.pts.length - 1; i++) {
       const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1];
       const len = Math.hypot(bx - ax, bz - az); if (len < 0.01) continue;
       const dx = (bx - ax) / len, dz = (bz - az) / len;
       for (let d = 13 - carry; d < len; d += 13) {
-        const off = r.w / 2 + 0.9;
+        const off = r.w / 2 + (r.walks && r.walks.includes(side) && r.walkW ? r.walkW + 0.4 : 0.8);
         const x = ax + dx * d + -dz * off * side, z = az + dz * d + dx * off * side;
         side = -side;
         const onRoad = nearestRoad(x, z); // skip spots that land on a crossing road
         if (onRoad.d < onRoad.w / 2 + 0.6 || CLEAR.some((c) => pointInPoly(x, z, c)) || !pointInPoly(x, z, BOUNDARY) || inBuilding(x, z) || spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 6)) continue;
-        spots.push([x, z, Math.atan2(dz * side, -dx * side)]);
+        spots.push([x, z, Math.atan2(dz * side, -dx * side), grey]);
       }
       carry = (len - (13 - carry)) % 13;
     }
@@ -417,12 +417,23 @@ function lamps(root, colliders) {
   const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2), poolMat, spots.length);
   pools.renderOrder = 2; pools.frustumCulled = false; root.add(pools);
   const poolM = spots.map(([x, z, a]) => new THREE.Matrix4().makeTranslation(x + Math.sin(a) * 0.7, 0.07, z + Math.cos(a) * 0.7));
+  // the slim grey posts of the inner roads, on a base painted yellow and black
+  const slim = (() => {
+    const P = [], C = [], col = new THREE.Color(), put = (g, hex) => { const n = g.index ? g.toNonIndexed() : g; col.set(hex); for (let i = 0; i < n.attributes.position.count; i++) { P.push(n.attributes.position.getX(i), n.attributes.position.getY(i), n.attributes.position.getZ(i)); C.push(col.r, col.g, col.b); } };
+    for (const [y, h, c] of [[0, 0.13, '#2b2b2d'], [0.13, 0.13, '#e0ae2c'], [0.26, 0.13, '#2b2b2d']]) put(new THREE.CylinderGeometry(0.13, 0.13, h, 10).translate(0, y + h / 2, 0), c);
+    put(new THREE.CylinderGeometry(0.035, 0.055, 4.0, 7).translate(0, 2.3, 0), '#b9bdbd'); put(new THREE.BoxGeometry(0.05, 0.05, 0.62).translate(0, 4.28, 0.28), '#b9bdbd');
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+    const im = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), spots.length); im.castShadow = true; im.frustumCulled = false; root.add(im);
+    const hd = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.05, 0.42).translate(0, 4.25, 0.66), new THREE.MeshLambertMaterial({ color: '#eef0ee', emissive: '#ffe2ae', emissiveIntensity: 0 }), spots.length); hd.frustumCulled = false; root.add(hd);
+    return [im, hd];
+  })();
   let bulbMats = null;
   function pack(px, pz, R) {
-    const sets = (model ? model.map((im) => [im, ms]) : [[poles, plain], [heads, plain]]).concat([[pools, poolM]]);
-    for (const [im, mats] of sets) {
+    const sets = (model ? model.map((im) => [im, ms, 0]) : [[poles, plain, 0], [heads, plain, 0]]).concat([[pools, poolM, 2], [slim[0], plain, 1], [slim[1], plain, 1]]);
+    for (const [im, mats, which] of sets) {   // which: 0 the green posts, 1 the grey ones, 2 both
       let j = 0;
       for (let i = 0; i < spots.length; i++) {
+        if (which < 2 && !!spots[i][3] !== !!which) continue;
         const dx = spots[i][0] - px, dz = spots[i][1] - pz;
         if (dx * dx + dz * dz > R * R) continue;
         im.setMatrixAt(j++, mats[i]);
@@ -436,19 +447,32 @@ function lamps(root, colliders) {
     poolMat.opacity = NIGHT.k; pools.visible = NIGHT.k > 0.02;
     if (model && !bulbMats) bulbMats = model.map((im) => im.material).filter((m) => /bulb|lamp_glass|light/i.test(m.name));
     for (const m of bulbMats || []) { m.emissive = m.emissive || new THREE.Color(); m.emissive.set('#ffd27a'); m.emissiveIntensity = 0.2 + NIGHT.k * 2.2; }
-    heads.material.emissiveIntensity = 0.35 + NIGHT.k * 2;
+    heads.material.emissiveIntensity = 0.35 + NIGHT.k * 2; slim[1].material.emissiveIntensity = NIGHT.k * 2.4;
     const R = (isTouch ? 105 : 150) * Math.max(1, range);
     if (!last || Math.hypot(px - last.px, pz - last.pz) > 10 || Math.abs(R - last.R) > 5) pack(px, pz, R);
   };
 }
 
-// Road name boards: green post signs (white letters, as on campus) at the start and end of each named road
-// and every ~110 units along it, on the roadside. Each name's board texture is made once and shared; boards
-// only show near the camera.
+// Road name boards, like the ones on campus (walk video 16:56): a teal board with white letters and a red and blue corner,
+// standing on one green post. At the start and end of each named road and every ~110 units along it. Each name's board is
+// made once and shared; boards only show near the camera.
+function nameBoard(name) {
+  const c = document.createElement('canvas'), W = 640, H = 176; c.width = W; c.height = H; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const draw = () => {
+    const x = c.getContext('2d'); x.fillStyle = '#158a78'; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#23509a'; x.beginPath(); x.moveTo(W, 0); x.lineTo(W - 92, 0); x.lineTo(W, 120); x.fill();
+    x.fillStyle = '#c8402f'; x.beginPath(); x.moveTo(W, H); x.lineTo(W - 62, H); x.lineTo(W, 84); x.fill();
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, 7); x.fillRect(0, H - 7, W, 7);
+    x.textAlign = 'left'; x.textBaseline = 'middle'; let z = 74; do { x.font = `700 ${z}px ${FONT}`; z -= 2; } while (x.measureText(name).width > W - 128 && z > 20); x.fillText(name, 34, H / 2 + 4); t.needsUpdate = true;
+  };
+  draw(); if (document.fonts) document.fonts.load(`700 40px ${FONT}`).then(draw).catch(() => {});
+  const face = new THREE.MeshLambertMaterial({ map: t }), side = mat('#0f6f61');
+  return shadowed(new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.43, 0.05), [side, side, side, side, face, face]));
+}
 function roadSigns(root) {
   const texCache = new Map(), signs = [];
-  const post = new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6).translate(0, 1.1, 0);
-  const postMat = mat('#2f6b3e');
+  const post = new THREE.CylinderGeometry(0.045, 0.045, 1.12, 8).translate(0, 0.56, 0);
+  const postMat = mat('#1f6e50');
   for (const r of roads) {
     if (r.kind === 'highway' || /^(main|minor|foot) |'$|^Connects|Subway/.test(r.name)) continue;
     const name = r.name.replace(/ \d+$/, '').replace(/ Rd$/, ' Road');
@@ -460,15 +484,13 @@ function roadSigns(root) {
     at.forEach((s, j) => {
       let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
       const a = r.pts[i - 1], b = r.pts[i], seg = cum[i] - cum[i - 1] || 1, t = (s - cum[i - 1]) / seg;
-      const dx = (b[0] - a[0]) / seg, dz = (b[1] - a[1]) / seg, side = j % 2 ? 1 : -1, off = r.w / 2 + 0.9;
+      const dx = (b[0] - a[0]) / seg, dz = (b[1] - a[1]) / seg, side = j % 2 ? 1 : -1, off = r.w / 2 + (r.garden ? 2.0 : r.walkW ? r.walkW + 0.45 : 0.9);
       const x = a[0] + (b[0] - a[0]) * t - dz * off * side, z = a[1] + (b[1] - a[1]) * t + dx * off * side;
       if (inBuilding(x, z)) return;
       const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = Math.atan2(dx, dz) + Math.PI / 2;
       g.add(shadowed(new THREE.Mesh(post, postMat)));
-      if (!texCache.has(name)) texCache.set(name, signBoard(name.toUpperCase(), Math.max(1.6, name.length * 0.13), 0.42, { bg: '#2f6b3e', fg: '#ffffff', size: 60 }));
-      const bd = texCache.get(name).clone(); bd.position.y = 2.0;
-      const back = bd.clone(); back.rotation.y = Math.PI; back.position.z = -0.01;
-      g.add(bd, back);
+      if (!texCache.has(name)) texCache.set(name, nameBoard(name));
+      const bd = texCache.get(name).clone(); bd.position.y = 1.3; g.add(bd);
       g.visible = false; root.add(g); signs.push(g);
     });
   }

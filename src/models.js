@@ -3,8 +3,8 @@
 // hand-coded version, so the ride always works.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { heritage } from './heritage.js?v=270101200831';
-import { signBoard } from './kit.js?v=270101200831';
+import { heritage } from './heritage.js?v=270101203338';
+import { signBoard } from './kit.js?v=270101203338';
 
 export const MODEL_VERSION = '15';
 const loader = new GLTFLoader();

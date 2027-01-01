@@ -1,10 +1,11 @@
 // The hand-made part of the map. src/data.js is what the survey says; this file is what makes it a picture:
 // where trees are cleared, which special trees stand where, and how the ground is painted.
 // Real places, real species; only the crowding is thinned so the buildings can be seen.
-import { trees as RAW, treeSpecies, buildings, roads } from './data.js?v=270101200831';
-import { pointInPoly } from './util.js?v=270101200831';
+import { roads, beside, hand } from './waylook.js?v=270101203338';
+import { trees as RAW, treeSpecies, buildings } from './data.js?v=270101203338';
+import { pointInPoly } from './util.js?v=270101203338';
 
-for (const s of ['pine', 'fig', 'bare']) if (!treeSpecies.includes(s)) treeSpecies.push(s);
+for (const s of ['pine', 'fig', 'bare', 'slim']) if (!treeSpecies.includes(s)) treeSpecies.push(s);
 const S = (name) => treeSpecies.indexOf(name);
 
 // ---- clearings: no surveyed trees inside these (x, z in game units)
@@ -20,6 +21,14 @@ export const CLEAR = [
   [[-141, -69], [-131, -75.5], [-121, -68.5], [-112, -59], [-121.5, -43.5], [-131, -47.5]],   // round Sarvam, so its doors and shops can be seen
 ];
 
+// ---- paved yards and drives (src/ways.js lays the bricks and the edging stones). skip: sides without edging
+export const PAVED = [
+  { poly: [[57.5, 15], [61.2, 15], [60.8, 28], [57.0, 28]], skip: [3] },                                   // the Library's forecourt
+  { poly: [[60.9, 19.5], [67.35, 19.5], [67.2, 22.5], [60.8, 22.5]], skip: [1, 3] },                       // the walk to its door
+  { poly: [[61.0, -35.0], [70.0, -35.0], [70.1, -32.2], [63.4, -32.2], [63.4, -26.8], [70.3, -26.8], [70.35, -24.0], [61.0, -24.0]], skip: [1, 5, 7], kind: 'drive' },   // OPB's drive: in at one gate, past the porch, out at the other
+  { poly: [[58.9, -44.4], [60.95, -44.4], [60.95, -14.6], [58.9, -14.6]], skip: [1, 3], y: 0.021 },        // the strip along its front
+];
+
 // ---- hand-placed trees: [x, z, crown radius, species], after the walk-video stills of the Main Building:
 // tall leaning Cook pines off both ends and by the statue, the great weeping fig and mangoes to the east,
 // dark green all round and nothing in front of the tower
@@ -29,32 +38,47 @@ const PLACED = [
   [122.6, -13.4, 1.6, 'pine'], [126.4, -10.2, 1.4, 'pine'], [109.2, -12.8, 1.5, 'pine'], [150.6, -29.5, 1.5, 'pine'], [84.6, -29, 1.45, 'pine'],
   // the bare tree on the lawn, the great weeping figs and the mangoes off each end
   [128.8, -60.4, 5.0, 'bare'], [150.6, -40.6, 4.8, 'fig'], [146.6, -34.4, 2.6, 'mango'], [83.2, -40.2, 4.2, 'fig'], [89.6, -25, 2.4, 'mango'],
-  [139.8, -61.4, 5.2, 'rain'], [88.6, -62, 5.4, 'rain'],
+  [139.8, -61.0, 5.2, 'rain'], [88.6, -61.0, 5.4, 'rain'],
+  // the big trees on the lawn across Amra Marg (the view to the tower is left open)
+  [78.6, -71.6, 5.0, 'rain'], [87.2, -72.6, 5.2, 'mahogany'], [94.6, -71.8, 4.6, 'rain'], [136.4, -71.4, 4.8, 'mahogany'], [145.2, -72.2, 5.4, 'rain'], [153.6, -71.2, 4.8, 'mahogany'],
   // the Library: two old rain trees on the lawn, one on each side of the door, their branches meeting above it
   [61.0, 9.6, 5.6, 'rain'], [60.4, 31.6, 5.4, 'rain'],
   // OPB: big trees at both ends of the garden, a small one at the left of the porch
   [65.6, -44.4, 4.8, 'mahogany'], [65.0, -15.0, 4.8, 'copperpod'], [60.55, -26.6, 1.45, 'acacia'],
 ];
 
-function nearRoad(x, z) {
-  let best = 99;
+// the nearest road edge: how far away, and the direction to move to get further from it
+function nearestEdge(x, z) {
+  let best = { d: 99, nx: 0, nz: 1, r: null };
   for (const r of roads) {
     if (r.kind === 'foot' || r.kind === 'highway') continue;
     for (let i = 0; i < r.pts.length - 1; i++) {
       const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)), d = Math.hypot(x - ax - t * dx, z - az - t * dz) - r.w / 2;
-      if (d < best) best = d;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)), ox = x - ax - t * dx, oz = z - az - t * dz, o = Math.hypot(ox, oz), d = o - r.w / 2;
+      if (d < best.d) best = { d, nx: ox / (o || 1), nz: oz / (o || 1), r };
     }
   }
   return best;
+}
+const nearRoad = (x, z) => nearestEdge(x, z).d;
+// trees stand behind the footpath, not on it
+function offThePath(t) {
+  const e = nearestEdge(t[0], t[1]); if (!e.r) return t;
+  const room = e.r.garden ? 2.1 : e.r.walks && e.r.walks.length ? e.r.walkW + 0.65 : 0.55;
+  return e.d < room ? [t[0] + e.nx * (room - e.d), t[1] + e.nz * (room - e.d), t[2], t[3]] : t;
 }
 
 // Thinning: a tree stays only if its crown has room beside the ones already kept. Avenue trees go first, because the
 // green tunnels are what IISc is known for; then the biggest crowns.
 function compose() {
-  const out = PLACED.map(([x, z, r, s]) => [x, z, r, S(s)]);
-  const cand = RAW.filter(([x, z]) => !CLEAR.some((c) => pointInPoly(x, z, c)))
-    .map((t, i) => { const d = nearRoad(t[0], t[1]); return { t, i, avenue: d > 0.3 && d < 5.5 }; })
+  const out = PLACED.map(([x, z, r, s]) => { const e = nearestEdge(x, z); return e.d < 5.5 && s !== 'pine' && s !== 'bare' ? [x, z, r, S(s), Math.atan2(e.nz, -e.nx)] : [x, z, r, S(s)]; });
+  const cand = RAW.map(offThePath).filter(([x, z]) => !CLEAR.some((c) => pointInPoly(x, z, c)))
+    .map((t, i) => {
+      const e = nearestEdge(t[0], t[1]), avenue = e.d > 0.3 && e.d < 5.5, h = Math.sin(i * 12.9898) * 43758.5453;
+      if (treeSpecies[t[3]] === 'banyan' && e.d < t[2] * 0.8) t = [t[0], t[1], t[2], S('rain')];   // its hanging roots would stand in the road
+      if (avenue) t = [t[0], t[1], t[2], t[3], Math.atan2(e.nz, -e.nx) + (h - Math.floor(h) - 0.5) * 1.1];   // leaning out over the road
+      return { t, i, avenue };
+    })
     .sort((a, b) => (b.avenue - a.avenue) || b.t[2] - a.t[2] || a.i - b.i);
   const cell = 12, grid = new Map(), key = (x, z) => Math.floor(x / cell) + ',' + Math.floor(z / cell);
   const put = (t) => { const k = key(t[0], t[1]); (grid.get(k) || grid.set(k, []).get(k)).push(t); };
@@ -71,7 +95,7 @@ function compose() {
 export const trees = compose();
 
 // ---- groves: from the air the Main Building stands in a sea of trees, packed solid behind it and off both ends
-export const groves = { bushes: [] };
+export const groves = { bushes: [], under: [] };
 { let seed = 5; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const near = buildings.filter((b) => b.poly.some(([x, z]) => x > 60 && x < 175 && z > -75 && z < 45));
   const wall = (x, z) => { let d = 99; for (const b of near) { if (pointInPoly(x, z, b.poly)) return 0;
@@ -91,6 +115,37 @@ export const groves = { bushes: [] };
   groves.bushes = groves.bushes.filter(([x, z]) => nearRoad(x, z) > 1 && wall(x, z) > 1);
 }
 
+// ---- the young woods: along the inner roads thin trees and undergrowth stand thick right up to the edge (walk video
+// 9:52-12:12). They go wherever the survey already shows trees close together, never in yards or against walls.
+{ let seed = 91; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), C = 12;
+  const cells = (list, get) => { const m = new Map(); for (const o of list) { const [x0, z0, x1, z1] = get(o); for (let a = Math.floor(x0 / C); a <= Math.floor(x1 / C); a++) for (let b = Math.floor(z0 / C); b <= Math.floor(z1 / C); b++) { const k = a + ',' + b; (m.get(k) || m.set(k, []).get(k)).push(o); } } return m; };
+  const at = (m, x, z) => m.get(Math.floor(x / C) + ',' + Math.floor(z / C)) || [];
+  const houses = cells(buildings, (b) => { const xs = b.poly.map((p) => p[0]), zs = b.poly.map((p) => p[1]); return [Math.min(...xs) - 3, Math.min(...zs) - 3, Math.max(...xs) + 3, Math.max(...zs) + 3]; });
+  const raw = cells(RAW, (t) => [t[0] - 9, t[1] - 9, t[0] + 9, t[1] + 9]), kept = cells(trees, (t) => [t[0] - 2, t[1] - 2, t[0] + 2, t[1] + 2]);
+  const ways = []; for (const r of roads) if (r.kind !== 'highway') for (let i = 0; i < r.pts.length - 1; i++) ways.push({ r, a: r.pts[i], b: r.pts[i + 1] });
+  const near = cells(ways, ({ a, b }) => [Math.min(a[0], b[0]) - 4, Math.min(a[1], b[1]) - 4, Math.max(a[0], b[0]) + 4, Math.max(a[1], b[1]) + 4]);
+  const clear = (x, z, gap) => {
+    for (const { r, a, b } of at(near, x, z)) { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < r.w / 2 + (r.walkW || 0) + gap) return false; }
+    for (const h of at(houses, x, z)) { if (pointInPoly(x, z, h.poly)) return false; for (let i = 0; i < h.poly.length; i++) { const a = h.poly[i], b = h.poly[(i + 1) % h.poly.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < 1.8) return false; } }
+    return !CLEAR.some((c) => pointInPoly(x, z, c)) && !PAVED.some((c) => pointInPoly(x, z, c.poly));
+  };
+  const added = [];
+  for (const r of roads) {
+    if (!r.earth && r.surface !== 'slab' && r.surface !== 'dirt') continue;
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], L = Math.hypot(bx - ax, bz - az) || 1, dx = (bx - ax) / L, dz = (bz - az) / L;
+      for (let d = R() * 2; d < L; d += 1.5 + R() * 1.1) for (const s of [-1, 1]) {
+        const off = s * (r.w / 2 + 0.75 + R() * R() * 7), x = ax + dx * d - dz * off, z = az + dz * d + dx * off;
+        let n = 0; for (const t of at(raw, x, z)) if (Math.hypot(t[0] - x, t[1] - z) < 8.5) n++;
+        if (n < 3 || !clear(x, z, 0.5)) continue;
+        if (R() < 0.62) groves.under.push([x, z, 0.3 + R() * 0.55]);
+        if (added.length < 1500 && R() < 0.42 && !at(kept, x, z).some((t) => Math.hypot(t[0] - x, t[1] - z) < 1.5) && !added.some((t) => Math.abs(t[0] - x) < 1.5 && Math.abs(t[1] - z) < 1.5)) added.push([x, z, 1.5 + R() * 0.9, S('slim'), R() * 6.28]);
+      }
+    }
+  }
+  trees.push(...added);
+}
+
 // ---- the ground: extra paint on top of the aerial view. g is a canvas already in game units.
 export function paintGround(g) {
   const poly = (p) => { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.closePath(); };
@@ -99,9 +154,26 @@ export function paintGround(g) {
   g.fillStyle = '#7faa4c'; poly([[84, -62.5], [147, -61.5], [150, -30], [84, -31]]); g.fill();
   for (const [w, a] of [[5, 0.25], [3, 0.4], [1.4, 0.7]]) { g.globalAlpha = a; g.strokeStyle = '#eccb8b'; g.lineWidth = w; poly(FORECOURT); g.stroke(); }
   g.globalAlpha = 1; g.fillStyle = '#f3d08f'; poly(FORECOURT); g.fill();
-  // brick paving in front of the Library and the path to its door; the drive in front of OPB
-  g.fillStyle = '#c9a88c'; poly([[57.6, 15], [61.2, 15], [60.8, 28], [57.1, 28]]); g.fill(); poly([[60, 19.6], [67.6, 19.6], [67.5, 22.4], [60, 22.4]]); g.fill();
-  g.fillStyle = '#cdb79a'; poly([[58.6, -44.6], [60.4, -44.6], [60.4, -14.4], [58.6, -14.4]]); g.fill(); poly([[59.6, -33.6], [69.3, -33.6], [69.4, -25.4], [59.6, -25.4]]); g.fill();
-  g.fillStyle = '#7faa4c'; poly([[62.4, -31.9], [67.8, -31.6], [67.9, -27.4], [62.4, -27.1]]); g.fill();
+  // bare earth along the roads and paths that run through the trees
+  const line = (pts) => { g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); };
+  for (const [more, a, c] of [[2.6, 0.28, '#b08a5c'], [1.7, 0.4, '#a87d52'], [0.9, 0.6, '#9a6f49']]) {
+    g.globalAlpha = a; g.strokeStyle = c;
+    for (const r of roads) { if (!r.earth && r.surface !== 'slab') continue; g.lineWidth = r.w + more * (r.surface ? 0.7 : 1); line(r.pts); g.stroke(); }
+  }
+  g.globalAlpha = 1;
+  // OPB's front lawn, with the drive round it
+  g.fillStyle = '#7faa4c'; poly([[61, -46], [69.4, -46], [69.9, -13], [61, -13]]); g.fill();
+}
+// where no grass grows beside each road: its footpaths, hedges and gutters (src/ground.js). [line, width]
+export function bareStrips() {
+  const out = [];
+  for (const r of roads) {
+    if (r.kind === 'highway') continue;
+    if (r.kind === 'foot') { out.push([r.pts, r.surface === 'dirt' ? r.w * 0.6 : r.w + 0.3]); continue; }
+    out.push([r.pts, r.w + 0.5]); const h = r.w / 2;
+    for (const s of r.walks || []) if (r.walkW) out.push([beside(r, s * (h + 0.1 + r.walkW / 2)), r.walkW + 0.35]);
+    if (r.garden) { const n = hand(r, 'N'); out.push([beside(r, n * (h + 0.85)), 1.7], [beside(r, -n * (h + 0.45)), 0.9]); }
+  }
+  return out;
 }
 export const BUILDINGS = buildings;

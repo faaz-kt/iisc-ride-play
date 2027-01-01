@@ -1,21 +1,22 @@
 // IISc Ride: entry point. Sets up the renderer, camera, light, world and cycle, then runs the game loop.
+import './waylook.js?v=270101203338';   // the real widths of the roads, before anything uses them
 import * as THREE from 'three';
-import { buildWorld, SUN_OFFSET } from './world.js?v=270101200831';
-import { buildKnockables } from './knock.js?v=270101200831';
-import { buildFx } from './fx.js?v=270101200831';
-import { LEAF } from './foliage.js?v=270101200831';
-import { NIGHT } from './buildings.js?v=270101200831';
-import { Cycle } from './cycle.js?v=270101200831';
-import { Bird } from './bird.js?v=270101200831';
-import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=270101200831';
-import { g, roads, buildings, BOUNDS } from './data.js?v=270101200831';
-import { centroid } from './kit.js?v=270101200831';
-import { buildMinimap } from './minimap.js?v=270101200831';
-import { buildTraffic } from './traffic.js?v=270101200831';
-import { buildLife } from './life.js?v=270101200831';
-import { buildDayNight } from './daynight.js?v=270101200831';
-import { buildSound } from './sound.js?v=270101200831';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=270101200831';
+import { buildWorld, SUN_OFFSET } from './world.js?v=270101203338';
+import { buildKnockables } from './knock.js?v=270101203338';
+import { buildFx } from './fx.js?v=270101203338';
+import { LEAF } from './foliage.js?v=270101203338';
+import { NIGHT } from './buildings.js?v=270101203338';
+import { Cycle } from './cycle.js?v=270101203338';
+import { Bird } from './bird.js?v=270101203338';
+import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=270101203338';
+import { g, roads, buildings, BOUNDS } from './data.js?v=270101203338';
+import { centroid } from './kit.js?v=270101203338';
+import { buildMinimap } from './minimap.js?v=270101203338';
+import { buildTraffic } from './traffic.js?v=270101203338';
+import { buildLife } from './life.js?v=270101203338';
+import { buildDayNight } from './daynight.js?v=270101203338';
+import { buildSound } from './sound.js?v=270101203338';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=270101203338';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
