@@ -1,8 +1,8 @@
 // The hand-made part of the map. src/data.js is what the survey says; this file is what makes it a picture:
 // where trees are cleared, which special trees stand where, and how the ground is painted.
 // Real places, real species; only the crowding is thinned so the buildings can be seen.
-import { trees as RAW, treeSpecies, buildings, roads } from './data.js?v=261228224209';
-import { pointInPoly } from './util.js?v=261228224209';
+import { trees as RAW, treeSpecies, buildings, roads } from './data.js?v=270101194642';
+import { pointInPoly } from './util.js?v=270101194642';
 
 for (const s of ['pine', 'fig', 'bare']) if (!treeSpecies.includes(s)) treeSpecies.push(s);
 const S = (name) => treeSpecies.indexOf(name);
@@ -14,6 +14,10 @@ export const CLEAR = [
   [[97, -84], [134, -84], [134, -55], [97, -55]],              // the view across Amra Marg to the tower
   [[95, -100], [126, -100], [126, -84], [95, -84]],            // where the camera stands for the opening picture on an upright phone
   [[92, -34], [143, -32], [143, -16.5], [92, -16.5]],          // against the walls
+  [[57, 13.2], [69.4, 13.2], [68.2, 28.4], [56.4, 28.4]],      // the Library's entrance, open to the road
+  [[56.6, -3], [61.4, -3], [60.2, 34.5], [55.8, 34.5]],        // along its front wall
+  [[58.4, -45], [69.6, -45], [70, -14.2], [58.4, -14.2]],      // OPB's front garden
+  [[-141, -69], [-131, -75.5], [-121, -68.5], [-112, -59], [-121.5, -43.5], [-131, -47.5]],   // round Sarvam, so its doors and shops can be seen
 ];
 
 // ---- hand-placed trees: [x, z, crown radius, species], after the walk-video stills of the Main Building:
@@ -26,6 +30,10 @@ const PLACED = [
   // the bare tree on the lawn, the great weeping figs and the mangoes off each end
   [128.8, -60.4, 5.0, 'bare'], [150.6, -40.6, 4.8, 'fig'], [146.6, -34.4, 2.6, 'mango'], [83.2, -40.2, 4.2, 'fig'], [89.6, -25, 2.4, 'mango'],
   [139.8, -61.4, 5.2, 'rain'], [88.6, -62, 5.4, 'rain'],
+  // the Library: two old rain trees on the lawn, one on each side of the door, their branches meeting above it
+  [61.0, 9.6, 5.6, 'rain'], [60.4, 31.6, 5.4, 'rain'],
+  // OPB: big trees at both ends of the garden, a small one at the left of the porch
+  [65.6, -44.4, 4.8, 'mahogany'], [65.0, -15.0, 4.8, 'copperpod'], [60.55, -26.6, 1.45, 'acacia'],
 ];
 
 function nearRoad(x, z) {
@@ -91,5 +99,9 @@ export function paintGround(g) {
   g.fillStyle = '#7faa4c'; poly([[84, -62.5], [147, -61.5], [150, -30], [84, -31]]); g.fill();
   for (const [w, a] of [[5, 0.25], [3, 0.4], [1.4, 0.7]]) { g.globalAlpha = a; g.strokeStyle = '#eccb8b'; g.lineWidth = w; poly(FORECOURT); g.stroke(); }
   g.globalAlpha = 1; g.fillStyle = '#f3d08f'; poly(FORECOURT); g.fill();
+  // brick paving in front of the Library and the path to its door; the drive in front of OPB
+  g.fillStyle = '#c9a88c'; poly([[57.6, 15], [61.2, 15], [60.8, 28], [57.1, 28]]); g.fill(); poly([[60, 19.6], [67.6, 19.6], [67.5, 22.4], [60, 22.4]]); g.fill();
+  g.fillStyle = '#cdb79a'; poly([[58.6, -44.6], [60.4, -44.6], [60.4, -14.4], [58.6, -14.4]]); g.fill(); poly([[59.6, -33.6], [69.3, -33.6], [69.4, -25.4], [59.6, -25.4]]); g.fill();
+  g.fillStyle = '#7faa4c'; poly([[62.4, -31.9], [67.8, -31.6], [67.9, -27.4], [62.4, -27.1]]); g.fill();
 }
 export const BUILDINGS = buildings;

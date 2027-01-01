@@ -3,15 +3,15 @@
 // sheets), and hand-made extras for the landmarks (Main Building tower, Library glass front, signs...).
 // The New UG Complex is a building site: blue sheet barriers all round and tower cranes.
 import * as THREE from 'three';
-import { loadModel } from './models.js?v=261228224209';
+import { loadModel } from './models.js?v=270101194642';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   mat, flatMat, shadowed, box, cyl, signBoard, area, perimeter, centroid, offsetPoly, faceToward, groupOnFace,
   wallsGeo, capGeo, slopeGeo,
-} from './kit.js?v=261228224209';
-import { points, g as g2, roads as _roads } from './data.js?v=261228224209';
-import { pointInPoly } from './util.js?v=261228224209';
-import { isTouch } from './controls.js?v=261228224209';
+} from './kit.js?v=270101194642';
+import { points, g as g2, roads as _roads } from './data.js?v=270101194642';
+import { pointInPoly } from './util.js?v=270101194642';
+import { isTouch } from './controls.js?v=270101194642';
 
 // ---------------------------------------------------------------- wall textures
 // Each texture is one "bay": 2 units wide (one window) and one floor tall, or two floors for the
@@ -105,6 +105,15 @@ function defineWalls() {
   WALL.maroon = { tex: canvasTex(T, T, (x) => { x.fillStyle = '#efe2c6'; x.fillRect(0, 0, T, T); x.fillStyle = '#9c2a2a'; x.fillRect(16, 10, 96, 96); win(x, 36, 28, 56, 60, { frame: '#efe2c6', fw: 4, glass: '#3e4a52' }); }) };
   // newer hostels and apartment blocks (ladies' hostel, R Block, New Hostel Complex): white/cream, square windows, a grey band
   WALL.newhostel = { tex: canvasTex(T, T, (x) => { x.fillStyle = '#f1ece1'; x.fillRect(0, 0, T, T); x.fillStyle = '#c9c3b6'; x.fillRect(0, 112, T, 16); win(x, 36, 30, 56, 56, { frame: '#ffffff', fw: 4, glass: '#46555f' }); }) };
+  // New Boys' Hostel (photos): off-white and grey, deep balconies with a bar railing between blank stone-grey bays
+  WALL.nbh = { tileW: 4, tex: canvasTex(256, T, (x) => {
+    x.fillStyle = '#efe7d6'; x.fillRect(0, 0, 256, T);
+    x.fillStyle = '#5b5f63'; x.fillRect(14, 12, 100, 84); x.fillStyle = '#4a4e52'; x.fillRect(14, 12, 100, 14);              // the recess, darker at the top
+    x.fillStyle = '#93704c'; x.fillRect(24, 30, 30, 66); win(x, 66, 34, 38, 34, { frame: '#d9d2c2', fw: 3, sill: false });
+    x.fillStyle = '#e8dfcb'; x.fillRect(12, 62, 104, 4); for (let i = 16; i < 114; i += 7) x.fillRect(i, 64, 2, 32);          // railing
+    x.fillStyle = '#fbf5e6'; x.fillRect(0, 96, 128, 14); x.fillStyle = 'rgba(0,0,0,0.16)'; x.fillRect(0, 110, 128, 5);          // floor slab and its shadow
+    stone(x, 128, 0, 128, T, '#bdb7ab'); win(x, 170, 34, 44, 44, { frame: '#f2ecde', fw: 4 }); x.fillStyle = '#e6decd'; x.fillRect(128, 0, 8, T); x.fillRect(248, 0, 8, T);
+  }) };
   // Chemical Sciences Building (Google Maps photo, reference/places): peach plaster, deep terracotta-orange window recesses
   WALL.chemsci = { tex: canvasTex(T, T, (x) => { x.fillStyle = '#efcfae'; x.fillRect(0, 0, T, T);
     x.fillStyle = '#d9824f'; x.fillRect(34, 26, 60, 70); win(x, 44, 34, 40, 54, { frame: '#d9824f', fw: 2, glass: '#4a4f52', sill: false });
@@ -247,7 +256,7 @@ const ROOF = {
   'bldg -52,161': ['sheet', 1.1, '#4f8f5e'], // indoor tennis court: green metal roof
   'UG labs': ['sheet', 0.6], 'Little Elly': ['tile', 0.8], 'Centre for Product Design and Manufacturing (CPDM)': ['tile', 1.1], 'Centenary Visitors House': ['tile', 1.3], 'Main Guest House': ['tile', 1.3],
 };
-const WALL_OF = { 'Main Building': 'main', OPB: 'opb', Library: 'library', 'E Block': 'eblock', 'UG labs': 'uglabs', Nesara: 'cream',
+const WALL_OF = { 'New Boys Hostel': 'nbh', 'Main Building': 'main', OPB: 'opb', Library: 'library', 'E Block': 'eblock', 'UG labs': 'uglabs', Nesara: 'cream',
   // departments, from campus tour videos (data/look_notes.md)
   'Division of Biological Sciences': 'bio', 'Centre for Neuroscience': 'bio', 'Molecular Biophysics': 'buffgreen',
   'Department of Physics': 'physics', 'Centre for High Energy Physics': 'physics',
@@ -286,7 +295,7 @@ const BOARD_OF = {
   'Molecular Biophysics': ['MOLECULAR BIOPHYSICS', '#e3e1da', '#c4302b'],
   'Instrumentation and Applied Physics': ['INSTRUMENTATION & APPLIED PHYSICS', '#1d4f9c', '#ffffff'],
   'Faculty Club': ['FACULTY CLUB', '#1f3f8c', '#ffffff'] };
-const TRIM = { newhostel: '#ddd7ca', granite: '#e3dccb', cream: '#e2d4b0', white: '#e6e0d3', hostel: '#d9c27e', mess: '#e8dfc8', bank: '#1f5fa8', sbi: '#c9ccce', sarvam: '#e0897a', school: '#e8553f', plain: '#d9cfbd' };
+const TRIM = { nbh: '#f3ecdc', newhostel: '#ddd7ca', granite: '#e3dccb', cream: '#e2d4b0', white: '#e6e0d3', hostel: '#d9c27e', mess: '#e8dfc8', bank: '#1f5fa8', sbi: '#c9ccce', sarvam: '#e0897a', school: '#e8553f', plain: '#d9cfbd' };
 const TANKS = new Set(['Girls hostel', 'New Boys Hostel', 'BPCL hostel', 'Rohini (LR-Block)', 'Bharani (LB-Block)', 'Krithika', 'Ashwini', 'Mrigasira (LM-Block)', 'S-Block', 'N-Block', 'C Block (approx)', 'Mess C, D']);
 
 // No hand-set roof: a red-orange roof on the aerial view is Mangalore tiles (sloped), anything else a flat
@@ -321,7 +330,7 @@ function makeBuilding(b) {
 
   const [roofKind, rise, roofColor0, maxInset] = ROOF[b.key] || autoRoof(b);
   const roofColor = b.roof ? roofTone(b.roof) : roofColor0;   // the colour seen on the aerial view, if any
-  const trim = TRIM[b.style] || '#e3dccb';
+  const trim = TRIM[style] || TRIM[b.style] || '#e3dccb';
   if (roofKind === 'flat') {
     // parapet: a slightly wider band at the top (gives the toy a soft bevelled edge), then the roof slab inside it
     const lip = offsetPoly(poly, 0.16);
@@ -886,7 +895,7 @@ function lodGeo(b, color) {
   }
   return out;
 }
-const WALL_TINT = { granite: '#b7b0a3', cream: '#e8dcbf', hostel: '#ead7a0', white: '#efebe3', mess: '#ebdfc6',
+const WALL_TINT = { nbh: '#e6dfd0', granite: '#b7b0a3', cream: '#e8dcbf', hostel: '#ead7a0', white: '#efebe3', mess: '#ebdfc6',
   school: '#f0d79a', site: '#7d9cc4', plain: '#ddd3c2', court: '#8aa7a0' };
 
 export function buildBuildings(list) {
@@ -910,7 +919,7 @@ export function buildBuildings(list) {
     }
     group.add(grp);
     t.members.push(grp);
-    const roof = b.roof ? roofTone(b.roof) : (WALL_TINT[b.style] || '#d8cfbf');
+    const roof = b.roof ? roofTone(b.roof) : (WALL_TINT[WALL_OF[b.key]] || WALL_TINT[b.style] || '#d8cfbf');
     t.geos.push(...lodGeo(b, roof));
   }
   const lodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });

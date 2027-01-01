@@ -3,10 +3,10 @@
 // Heading h: forward direction is (sin h, cos h) in (x, z). h growing = turning left.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat } from './kit.js?v=261228224209';
-import { pointInPoly, nearestOnPoly, clamp, wrapAngle } from './util.js?v=261228224209';
-import { BOUNDARY } from './data.js?v=261228224209';
-import { loadModel, findNode } from './models.js?v=261228224209';
+import { mat } from './kit.js?v=270101194642';
+import { pointInPoly, nearestOnPoly, clamp, wrapAngle } from './util.js?v=270101194642';
+import { BOUNDARY } from './data.js?v=270101194642';
+import { loadModel, findNode } from './models.js?v=270101194642';
 
 
 // ---- riding feel (tweak these!) ----

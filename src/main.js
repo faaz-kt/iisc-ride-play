@@ -1,21 +1,21 @@
 // IISc Ride: entry point. Sets up the renderer, camera, light, world and cycle, then runs the game loop.
 import * as THREE from 'three';
-import { buildWorld } from './world.js?v=261228224209';
-import { buildKnockables } from './knock.js?v=261228224209';
-import { buildFx } from './fx.js?v=261228224209';
-import { LEAF } from './foliage.js?v=261228224209';
-import { NIGHT } from './buildings.js?v=261228224209';
-import { Cycle } from './cycle.js?v=261228224209';
-import { Bird } from './bird.js?v=261228224209';
-import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=261228224209';
-import { g, roads, buildings, BOUNDS } from './data.js?v=261228224209';
-import { centroid } from './kit.js?v=261228224209';
-import { buildMinimap } from './minimap.js?v=261228224209';
-import { buildTraffic } from './traffic.js?v=261228224209';
-import { buildLife } from './life.js?v=261228224209';
-import { buildDayNight } from './daynight.js?v=261228224209';
-import { buildSound } from './sound.js?v=261228224209';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=261228224209';
+import { buildWorld, SUN_OFFSET } from './world.js?v=270101194642';
+import { buildKnockables } from './knock.js?v=270101194642';
+import { buildFx } from './fx.js?v=270101194642';
+import { LEAF } from './foliage.js?v=270101194642';
+import { NIGHT } from './buildings.js?v=270101194642';
+import { Cycle } from './cycle.js?v=270101194642';
+import { Bird } from './bird.js?v=270101194642';
+import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=270101194642';
+import { g, roads, buildings, BOUNDS } from './data.js?v=270101194642';
+import { centroid } from './kit.js?v=270101194642';
+import { buildMinimap } from './minimap.js?v=270101194642';
+import { buildTraffic } from './traffic.js?v=270101194642';
+import { buildLife } from './life.js?v=270101194642';
+import { buildDayNight } from './daynight.js?v=270101194642';
+import { buildSound } from './sound.js?v=270101194642';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=270101194642';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -62,7 +62,6 @@ Object.assign(sun.shadow.camera, { left: -SB, right: SB, top: SB, bottom: -SB, n
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
-const SUN_OFFSET = new THREE.Vector3(-52, 50, -42);   // from the left and a little behind the default (south-facing) view, so we see the lit side
 
 // loading bar: each step lets the page paint, so the bar moves while the campus is built
 const loadBar = document.getElementById('load-fill'), loadMsg = document.getElementById('intro-status');

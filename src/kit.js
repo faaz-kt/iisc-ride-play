@@ -56,9 +56,14 @@ if (document.fonts) document.fonts.load(`800 40px ${FONT}`).then(() => {
 export function signBoard(text, w, h, opts = {}) {
   const ratio = w / h;
   const texW = 1024, texH = Math.max(64, Math.round(texW / ratio));
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: textTexture(text, { w: texW, h: texH, ...opts }), transparent: true, roughness: 0.8 }));
-  return m;
+  const map = textTexture(text, { w: texW, h: texH, ...opts });
+  const mat = new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.8, emissive: '#fff0d4', emissiveMap: map, emissiveIntensity: signGlow });
+  SIGNS.add(mat);
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
 }
+// name boards stay readable after dark (src/daynight.js)
+const SIGNS = new Set(); let signGlow = 0;
+export function lightSigns(k) { const v = k * 0.42; if (Math.abs(v - signGlow) < 0.005) return; signGlow = v; for (const m of SIGNS) m.emissiveIntensity = v; }
 
 // ---------------------------------------------------------------- polygon helpers
 export function area(poly) {
