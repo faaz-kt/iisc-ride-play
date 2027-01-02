@@ -1,22 +1,26 @@
 // IISc Ride: entry point. Sets up the renderer, camera, light, world and cycle, then runs the game loop.
-import './waylook.js?v=270101203357';   // the real widths of the roads, before anything uses them
+import './waylook.js?v=270102140909';   // the real widths of the roads, before anything uses them
 import * as THREE from 'three';
-import { buildWorld, SUN_OFFSET } from './world.js?v=270101203357';
-import { buildKnockables } from './knock.js?v=270101203357';
-import { buildFx } from './fx.js?v=270101203357';
-import { LEAF } from './foliage.js?v=270101203357';
-import { NIGHT } from './buildings.js?v=270101203357';
-import { Cycle } from './cycle.js?v=270101203357';
-import { Bird } from './bird.js?v=270101203357';
-import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=270101203357';
-import { g, roads, buildings, BOUNDS } from './data.js?v=270101203357';
-import { centroid } from './kit.js?v=270101203357';
-import { buildMinimap } from './minimap.js?v=270101203357';
-import { buildTraffic } from './traffic.js?v=270101203357';
-import { buildLife } from './life.js?v=270101203357';
-import { buildDayNight } from './daynight.js?v=270101203357';
-import { buildSound } from './sound.js?v=270101203357';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=270101203357';
+import { buildWorld, SUN_OFFSET } from './world.js?v=270102140909';
+import { buildKnockables } from './knock.js?v=270102140909';
+import { buildFx } from './fx.js?v=270102140909';
+import { LEAF } from './foliage.js?v=270102140909';
+import { NIGHT } from './buildings.js?v=270102140909';
+import { Cycle } from './cycle.js?v=270102140909';
+import { Bird } from './bird.js?v=270102140909';
+import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=270102140909';
+import { g, roads, buildings, points, BOUNDS } from './data.js?v=270102140909';
+import { trees } from './art.js?v=270102140909';
+import { doorOf } from './doors.js?v=270102140909';
+import { buildCard, ALL } from './cards.js?v=270102140909';
+import { PLACES } from './places.js?v=270102140909';
+import { centroid } from './kit.js?v=270102140909';
+import { buildMinimap } from './minimap.js?v=270102140909';
+import { buildTraffic } from './traffic.js?v=270102140909';
+import { buildLife } from './life.js?v=270102140909';
+import { buildDayNight } from './daynight.js?v=270102140909';
+import { buildSound } from './sound.js?v=270102140909';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=270102140909';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -109,7 +113,8 @@ addEventListener('keydown', (e) => {
 });
 
 // ---- views. Toy: the diorama from above (the default). Follow: right behind the cycle. Eyes: from the rider's
-// head. Kite: you leave the cycle and fly over the campus as a bird. V or the View button changes it, F flies.
+// head. Kite: you leave the cycle and fly over the campus as a bird. V or the View button changes it;
+// the kite is a secret: tap the bird that circles the tower.
 // In every one of them, dragging on the right side of the screen (or with the right mouse button) looks around.
 const TOY_PITCH = 0.36;
 const VIEWS = {
@@ -131,7 +136,7 @@ function setView(v, say = true) {
   if (exploring) setExplore(false);
   if (touring && v === 'bird') setTour(false);
   const was = view;
-  if (v === 'bird') { lastRide = was; bird.enter(cycle.pos.x, cycle.pos.y, cycle.h); }
+  if (v === 'bird') { lastRide = was; bird.enter(bird.pos.x, bird.pos.z, bird.h, bird.pos.y); }   // from where the kite is now
   else if (was === 'bird') { const [x, z, h] = nearestRoadSpot(bird.pos.x, bird.pos.z); cycle.reset(x, z, h); bird.leave(); camTarget.set(x, 1, z); }
   view = v; lookIdle = 9; camPitch = VIEWS[v].pitch;
   if (v === 'toy') camYawTarget = camYaw = Math.round(camYaw / (Math.PI / 4)) * (Math.PI / 4);
@@ -141,10 +146,28 @@ function setView(v, say = true) {
   document.body.classList.toggle('flying', v === 'bird');
   if (say) showToast(VIEWS[v].name);
 }
-const nextView = () => setView({ toy: 'follow', follow: 'eyes', eyes: 'toy' }[view]);
+const nextView = () => setView({ toy: 'follow', follow: 'eyes', eyes: 'toy', bird: lastRide }[view]);   // from the kite: back to the cycle
 
 const _look = new THREE.Vector3(), _aim = new THREE.Vector3(), _card = new THREE.PerspectiveCamera();
 let camDist = 0;
+const _wide = new THREE.PerspectiveCamera(); let arriveT = 1;   // 1: not arriving anywhere
+// that wide picture: the view the rider will have, from higher up and further back, so the front of the building is always in it
+function widePicture(p, x, z) {
+  const k = camera.aspect < 1 ? 1.35 : 1, r = p.b ? Math.max(...p.b.poly.map((q) => Math.hypot(q[0] - p.x, q[1] - p.z))) : 6, back = THREE.MathUtils.clamp(20 + r * 0.45, 24, 36) * k;
+  _wide.position.set(x + Math.sin(camYaw) * back, back * 0.56, z + Math.cos(camYaw) * back); _wide.up.set(0, 1, 0);
+  _wide.lookAt(x + (p.x - x) * 0.4, 2.5, z + (p.z - z) * 0.4); arriveT = -0.3;   // below 0: hold the picture a moment
+}
+// toy view: the turn of the camera (in eighths of a circle) that looks the same way as the rider with no building in between
+function clearYaw(x, z, h) {
+  const D = 41.1 * zoom * (camera.aspect < 1 ? 1.35 : 1), up = Math.sin(TOY_PITCH) * D, out = Math.cos(TOY_PITCH) * D, straight = Math.round((h + Math.PI) / (Math.PI / 4)) * (Math.PI / 4);
+  let best = straight, least = Infinity;
+  for (const k of [0, 1, -1, 2, -2]) {
+    const yaw = straight + k * Math.PI / 4; let bad = Math.abs(k) * 0.9;
+    for (let s = 0.15; s <= 1.01; s += 0.12) { const px = x + Math.sin(yaw) * out * s, pz = z + Math.cos(yaw) * out * s; if (buildings.some((b) => b.h + 1 > 0.8 + up * s && Math.abs(b.poly[0][0] - px) < 90 && Math.abs(b.poly[0][1] - pz) < 90 && pointInPoly(px, pz, b.poly))) bad += 1; }
+    if (bad < least) { least = bad; best = yaw; }
+  }
+  return best;
+}
 function placeCamera(dt) {
   const V = exploring ? VIEWS.toy : VIEWS[view];
   // looking around by dragging
@@ -201,6 +224,13 @@ function placeCamera(dt) {
     _card.position.set(tall ? 113 : 104.5, tall ? 5.5 : 6.4, tall ? -94 : -91); _card.up.set(0, 1, 0); _card.lookAt(tall ? 116.5 : 116.4, tall ? 11.5 : 9.4, -28);
     camera.position.lerp(_card.position, card); camera.quaternion.slerp(_card.quaternion, card);
   }
+  // arriving at a place: a wide picture of the building first, then the camera glides down to the rider
+  if (arriveT < 1) {
+    const busy = look.active || input.stickActive || input.throttle || input.steer;   // already riding off: hurry up
+    arriveT = Math.min(1, arriveT + dt / (busy ? 0.7 : 2.8));
+    const t = Math.max(0, arriveT), away = 1 - t * t * (3 - 2 * t);
+    camera.position.lerp(_wide.position, away); camera.quaternion.slerp(_wide.quaternion, away);
+  }
   const far = Math.max(1, exploring || view === 'toy' ? zoom : 1);
   const high = flying() ? 1 + bird.pos.y / 45 : 1;
   scene.fog.near = (lowView() ? 60 : 110) * far * high; scene.fog.far = 270 * far * high;
@@ -218,9 +248,34 @@ const ray = new THREE.Raycaster();
 const fadeCache = new Map();   // original material -> faded copy
 let faded = new Set();
 function fadedOf(m) {
-  if (!fadeCache.has(m)) { const f = m.clone(); f.transparent = true; f.opacity = 0.28; f.depthWrite = false; fadeCache.set(m, f); }
-  return fadeCache.get(m);
+  let f = fadeCache.get(m);
+  if (!f) {
+    f = m.clone(); f.transparent = true; f.opacity = 0.34; f.depthWrite = false;
+    f.onBeforeCompile = m.onBeforeCompile; f.customProgramCacheKey = m.customProgramCacheKey;   // the painted joints, stains and lit windows
+    fadeCache.set(m, f);
+  }
+  if (f.emissive) f.emissiveIntensity = m.emissiveIntensity;   // windows as bright as they are now
+  return f;
 }
+// An invisible copy of each wall is drawn first. It only marks how near the wall is, so of a see-through building you see
+// one faint layer, and not its back walls, floors and inner sides on top of each other.
+const MARK = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+function fadeMesh(o) {
+  o.userData.solid = { m: o.material, order: o.renderOrder };
+  const one = Array.isArray(o.material) ? o.material[0] : o.material;
+  if (!one.transparent && !one.alphaTest) {
+    const c = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, MARK, o.count) : new THREE.Mesh(o.geometry, MARK);
+    if (o.isInstancedMesh) c.instanceMatrix = o.instanceMatrix;
+    c.renderOrder = 5; c.userData.mark = true; c.raycast = () => {}; o.add(c); o.userData.solid.mark = c;
+  }
+  o.renderOrder = 6;
+  o.material = Array.isArray(o.material) ? o.material.map(fadedOf) : fadedOf(o.material);
+}
+function unfadeMesh(o) {
+  const s = o.userData.solid; if (s.mark) o.remove(s.mark);
+  o.material = s.m; o.renderOrder = s.order; delete o.userData.solid;
+}
+const meshesOf = (piece) => { const list = []; piece.traverse((o) => { if (o.isMesh && !o.userData.mark) list.push(o); }); return list; };
 function topPiece(obj) { while (obj.parent && obj.parent !== world.buildingsGroup) obj = obj.parent; return obj; }
 function updateOcclusion() {
   const [tx, tz] = focus(), target = new THREE.Vector3(tx, flying() ? bird.pos.y : 1.2, tz);
@@ -229,12 +284,9 @@ function updateOcclusion() {
   ray.set(camera.position, dir.normalize()); ray.far = dist - 1;
   const hits = exploring || view === 'eyes' ? [] : ray.intersectObject(world.buildingsGroup, true); // nothing to see through when hovering
   const now = new Set(hits.map((h) => topPiece(h.object)));
-  for (const piece of faded) if (!now.has(piece)) piece.traverse((o) => { if (o.isMesh && o.userData.orig) { o.material = o.userData.orig; delete o.userData.orig; } });
-  for (const piece of now) if (!faded.has(piece)) piece.traverse((o) => {
-    if (!o.isMesh || o.userData.orig) return;
-    o.userData.orig = o.material;
-    o.material = Array.isArray(o.material) ? o.material.map(fadedOf) : fadedOf(o.material);
-  });
+  for (const piece of faded) if (!now.has(piece)) for (const o of meshesOf(piece)) if (o.userData.solid) unfadeMesh(o);
+  for (const piece of now) if (!faded.has(piece)) for (const o of meshesOf(piece)) if (!o.userData.solid) fadeMesh(o);
+  world.hideBlocks([...now].map((p) => p.name));   // its sunshades, sills and porch are left out while you look through it
   faded = now;
 }
 
@@ -410,6 +462,7 @@ modeBtn.addEventListener('click', () => setExplore(!exploring));
 
 // ---- mini-map in the corner; tap it (or N) for the full map, then tap a place to ride or hover there ----
 await step('Drawing the map...', 0.84);
+const card = buildCard(goTo);
 const minimap = buildMinimap(
   () => { const [x, z] = focus(); return { x, z, yaw: camYaw, heading: flying() ? bird.h : cycle.h, exploring }; },
   (x, z, how) => {
@@ -419,7 +472,60 @@ const minimap = buildMinimap(
     if (how === 'hover') { setExplore(true); flyPoint.set(x, 0, z); }
     else if (exploring) { flyPoint.set(x, 0, z); setExplore(false); }
     else { const [rx, rz, h] = nearestRoadSpot(x, z); cycle.reset(rx, rz, h); }
-  });
+  }, card);
+// "Ride here" on a card: onto the road in front of the place, facing it, with a wide picture of the building first
+function goTo(p, how = 'ride') {
+  start(); minimap.close(); card.close(); if (touring) setTour(false);
+  if (how === 'hover') { setExplore(true); flyPoint.set(p.x, 0, p.z); return; }
+  if (flying()) setView(lastRide, false);
+  if (exploring) { flyPoint.set(p.x, 0, p.z); setExplore(false); }
+  const [x, z, turn] = standAt(p), d = doorOf.get(p.key), face = d ? d.mid : [p.x, p.z], h = turn ?? Math.atan2(face[0] - x, face[1] - z);
+  cycle.reset(x, z, h); camTarget.set(x, 1, z); lookIdle = 0;
+  camYaw = camYawTarget = view === 'toy' ? clearYaw(x, z, h) : h + Math.PI;
+  widePicture(p, x, z);
+}
+// where the rider stands then: on the road in front of the door (or nearest to the middle, if we know no door).
+// Where that road is far off, on a free spot of the path or grass a few metres from the wall
+function standAt(p) {
+  if (STAND[p.key]) return STAND[p.key];
+  const d = doorOf.get(p.key), out = d && (d.to || 6), road = nearestRoadSpot(...(d ? [d.mid[0] + d.n[0] * out, d.mid[1] + d.n[1] * out] : [p.x, p.z])).slice(0, 2);
+  if (!p.b) return road;
+  const wall = d ? d.mid : nearestOnPoly(road[0], road[1], p.b.poly), gap = Math.hypot(road[0] - wall[0], road[1] - wall[1]);
+  if (gap < 12) return road;
+  const n = d ? d.n : [(road[0] - wall[0]) / gap, (road[1] - wall[1]) / gap];
+  for (const k of [9, 8, 10, 7, 11, 12, 13]) { const x = wall[0] + n[0] * k, z = wall[1] + n[1] * k; if (!blocked(x, z)) return [x, z]; }
+  return road;
+}
+// places with a better spot than that: x, z and, if it matters, the way to look
+const STAND = { 'Main Building': [START.x, START.z], 'Tata statue': [START.x, START.z], Library: [68.2, 21.1], OPB: [72, -29.5], Kabini: [8.5, 12, 0], 'E Block': [12, 12, 0], 'Centre for Neuroscience': [84, -408.5] };
+// too close to a tree, lamp, prop or building to put the cycle there?
+function blocked(x, z) {
+  const col = world.colliders;
+  return col.circles.some((c) => Math.abs(c.x - x) < 3 && Math.abs(c.z - z) < 3 && Math.hypot(c.x - x, c.z - z) < c.r + 1.1)
+    || col.polys.some((p) => x > p.minX - 1.2 && x < p.maxX + 1.2 && z > p.minZ - 1.2 && z < p.maxZ + 1.2 && (pointInPoly(x, z, p.poly) || nearestOnPoly(x, z, p.poly)[2] < 1.1));
+}
+
+// ---- tapping: a short press on a building, its floating name or the statue opens its card; on anything else it closes the card ----
+const tapRay = new THREE.Raycaster(), _spot = new THREE.Vector3(), TATA = points['Tata statue'];
+let cardAt = [0, 0];
+const openCard = (key) => { const [x, z] = focus(); cardAt = [x, z]; return card.open(key, !!nearPlace && nearPlace.key === key && !exploring); };
+function onTap(x, y) {
+  if (!started || photo || minimap.open) return;
+  const pixelsOff = (px, py, pz) => { _spot.set(px, py, pz).project(camera); return _spot.z > 1 ? 1e9 : Math.hypot((_spot.x + 1) / 2 * innerWidth - x, (1 - _spot.y) / 2 * innerHeight - y); };
+  // two small secrets: the brahminy kite over the tower, and the little Main Building in Tata's hands
+  if (!flying() && !exploring && pixelsOff(bird.pos.x, bird.pos.y, bird.pos.z) < 34) { card.close(); setView('bird', false); showToast(isTouch ? 'You found the brahminy kite! Steer to fly, \u{1F3A5} to land' : 'You found the brahminy kite! W A S D to fly, V to land', 5); return; }
+  if (camera.position.distanceTo(_spot.set(TATA[0], 4.9, TATA[1])) < Math.max(26, innerHeight / 23) && pixelsOff(TATA[0], 4.9, TATA[1] + 0.46) < 13) { goTo(ALL.get('Main Building')); showToast('From his hands to the real thing', 4); return; }
+  tapRay.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), camera); tapRay.far = 400;
+  const named = world.labelAt(tapRay); if (named) { openCard(named.key); return; }
+  const hit = tapRay.intersectObject(world.buildingsGroup, true).find((h) => !faded.has(topPiece(h.object)));   // not the one you are looking through
+  const at = new THREE.Vector3(), off = tapRay.ray.distanceSqToSegment(new THREE.Vector3(TATA[0], 0.5, TATA[1]), new THREE.Vector3(TATA[0], 5.8, TATA[1]), at);
+  const key = off < 1.2 && (!hit || at.distanceTo(camera.position) < hit.distance) ? 'Tata statue' : hit && topPiece(hit.object).name;
+  if (!key || !openCard(key)) card.close();
+}
+addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') card.close();
+  else if (e.code === 'KeyI' && !e.repeat && started && !minimap.open) { if (card.key) card.close(); else if (nearPlace) openCard(nearPlace.key); }
+});
 addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') setExplore(!exploring);
   if (exploring && (e.code === 'Equal' || e.code === 'NumpadAdd')) setZoom(zoom * 0.85);
@@ -488,41 +594,20 @@ function moveExplore(dt, inp) {
 
 // ---- "you are at" pill in the corner ----
 const nearEl = document.getElementById('near');
-let nearShown = null;
-// One-line facts shown under a landmark's name when you ride up to it (checked against IISc's own
-// history pages, IISc Connect articles and Wikipedia, Dec 2026).
-const FACTS = {
-  'Department of Electronic Systems Engineering': 'Started in 1974 as the Centre for Electronics Design and Technology (CEDT), renamed DESE in 2012.',
-  'Chemical Engineering': 'Chemical engineering began here in 1940-41 as a course for chemistry students and became its own department in 1947.',
-  'Chemical Sciences Building': 'The newest home of IISc chemistry, the Institute\'s oldest subject. The A V Rama Rao Auditorium is inside.',
-  'Main Building (Faculty Hall and Tower)': 'Silver-grey granite and red tiles, designed by C. F. Stevens of Bombay. Building began in 1908.',
-  'Old Physics Building (OPB)': 'Built about 1911, first home of Electro-technology, later Physics. Now UG lecture halls and labs.',
-  'JRD Tata Memorial Library': 'The library began in 1911 inside the Main Building and moved here in 1965. Renamed after JRD Tata in 1995.',
-  'E Block': 'The oldest hostel still standing on campus.',
-  'Kabini Canteen': 'Canteen joined onto E Block, its door facing the E Block entrance. Red tiles, bunting.',
-  'Office of the UG Programme': 'Where the undergraduate programme lives. The UG labs are across the steps.',
-  'UG Labs (1st and 2nd year)': 'First and second year undergraduate labs.',
-  'Nesara': 'Food spot on Mandhara Marg, scooters always parked out front.',
-  'Sarvam Complex': 'Food court with juice, snacks and little shops built onto its walls.',
-  "Students' Council": 'Small granite cottage with a red tiled roof.',
-  'New UG Complex (being built)': 'Building site: blue sheet fence all round, cranes working inside.',
-  // departments (from the campus tour videos and web research; reference/web_research_looks.md)
-  'Department of Aerospace Engineering': 'Its roofs are shaped like an aircraft\'s swept wings. Old aircraft are kept on show nearby.',
-  'Division of Biological Sciences': 'Home of Biochemistry, Microbiology & Cell Biology, MRDG and others. A big glass front.',
-  'Department of Physics': 'In the Physical Sciences building, opposite the Chemical Sciences building.',
-  'Centre for Nano Science and Engineering': 'CeNSE: bold mustard and red-orange walls, fabric canopies over the walk.',
-  'Supercomputer Education and Research Centre': 'SERC, with Computational & Data Sciences next door.',
-  'Computer Science and Automation': 'CSA: an old cream-and-green building in a mango grove.',
-  'Centre for Product Design and Manufacturing (CPDM)': 'A 1940s stone building with a tiled roof.',
-  'Janata Bazaar': 'The campus shopping centre.',
-};
-function showNear(name) {
+let nearShown = null, nearPlace = null;
+// the name of the place you ride up to, with its one line from the place cards; a tap on it opens the whole card
+function showNear(place) {
+  const name = place ? place.text : null;
+  nearPlace = place;
   if (name === nearShown) return;
   nearShown = name;
   nearEl.textContent = name || '';
-  if (name && FACTS[name]) { const sm = document.createElement('small'); sm.textContent = FACTS[name]; nearEl.appendChild(sm); }
+  const t = place && PLACES[place.key];
+  if (t) { const sm = document.createElement('small'); sm.textContent = t.line; nearEl.appendChild(sm); }
+  nearEl.classList.toggle('more', !!t);
   nearEl.classList.toggle('hidden', !name);
 }
+nearEl.addEventListener('click', () => { if (nearPlace && PLACES[nearPlace.key]) openCard(nearPlace.key); });
 
 // ---- demo mode: open the page with #demo and the cycle rides round the campus by itself ----
 // It plans a path along the real roads (shortest route between landmarks), which also checks that
@@ -531,9 +616,6 @@ const demo = location.hash === '#demo';
 function planRoute() {
   const nodes = [], key = new Map(), adj = [];
   // points too close to a tree, lamp, prop or building are left out, so the route goes round them
-  const col = world.colliders;
-  const blocked = (x, z) => col.circles.some((c) => Math.abs(c.x - x) < 3 && Math.abs(c.z - z) < 3 && Math.hypot(c.x - x, c.z - z) < c.r + 1.1)
-    || col.polys.some((p) => x > p.minX - 1.2 && x < p.maxX + 1.2 && z > p.minZ - 1.2 && z < p.maxZ + 1.2 && (pointInPoly(x, z, p.poly) || nearestOnPoly(x, z, p.poly)[2] < 1.1));
   const node = (x, z) => {
     if (blocked(x, z)) return null;
     const k = Math.round(x / 1.2) + ',' + Math.round(z / 1.2);
@@ -687,7 +769,8 @@ function frameInner() {
   else if (started && flying()) { bird.update(dt, inp); cycle.sync(); }
   else if (started) cycle.update(dt, inp, touring ? tourColliders : world.colliders, camYaw);
   else cycle.sync();
-  bird.soar(dt, 116.5, -24.5, 17, 27);   // one brahminy kite circles the tower
+  if (!flying()) bird.soar(dt, 116.5, -24.5, 17, 27);   // one brahminy kite circles the tower
+  if (inp.tap) { const [tx, ty] = inp.tap; inp.tap = null; onTap(tx, ty); }
   if (started) knock.update(dt, cycle);
   // dust from the back wheel when braking hard or skidding round a sharp turn
   if (started && !exploring && !flying()) {
@@ -702,11 +785,12 @@ function frameInner() {
   updateSound(dt, exploring ? 0 : flying() ? bird.v * 0.4 : cycle.v, time);
   if (toastT > 0 && (toastT -= dt) <= 0) toast.classList.remove('on');
   const [fx, fz] = focus(), out = exploring || flying();
+  if (card.key && !minimap.open && Math.hypot(fx - cardAt[0], fz - cardAt[1]) > 40) card.close();   // you have moved on
   // people, dogs and vehicles: only when you are not on the road yourself (map view and flying)
   { const spread = exploring ? Math.max(1, zoom / 0.9) : flying() ? 1.5 : 1; updateLife(dt, time, fx, fz, out, spread); updateTraffic(started ? dt : 0, fx, fz, out, spread); }
   // how far things are drawn in full detail: further when the camera is low and sees the horizon
   const horizon = introT < 1 ? 1 : exploring ? 0 : view === 'toy' ? THREE.MathUtils.clamp((0.6 - camPitch) / 0.35, 0, 1) : 1;
-  showNear(world.update(dt, time, fx, fz, camera.position, exploring ? Math.max(1, zoom * 0.8) : 1, { horizon, eyeY: flying() ? bird.pos.y : 1, touch: isTouch,
+  showNear(world.update(dt, time, fx, fz, camera.position, exploring ? Math.max(1, zoom * 0.8) : 1, { horizon, eyeY: flying() ? bird.pos.y : 1, touch: isTouch, names: exploring,
     reach: introT < 1 ? 120 : THREE.MathUtils.clamp(lowView() ? 90 : camDist * 2.6, 60, 400), onGround: !exploring && !flying(), px: innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) }));
   // the soft hole in the leaves around the rider
   { const p = _aim.set(fx, flying() ? bird.pos.y : 0.9, fz).project(camera), pr = renderer.getPixelRatio();
@@ -726,4 +810,4 @@ startBtn.disabled = false;
 window.__iiscRideReady = true;
 
 // handy for debugging in the browser console
-window.__iiscRide = { settle: () => { introT = 1; for (let i = 0; i < 80; i++) placeCamera(0.1); }, THREE, scene, camera, cycle, world, input, renderer, knock, ao: () => !!composer, bird, setView, cam: () => ({ view, yaw: +camYaw.toFixed(2), pitch: +camPitch.toFixed(2), zoom: +zoom.toFixed(2), v: +cycle.v.toFixed(1), h: +cycle.h.toFixed(2) }) };
+window.__iiscRide = { settle: () => { introT = arriveT = 1; for (let i = 0; i < 80; i++) placeCamera(0.1); }, THREE, scene, camera, cycle, world, input, renderer, knock, card, goTo, onTap, places: ALL, ao: () => !!composer, bird, setView, cam: () => ({ view, yaw: +camYaw.toFixed(2), pitch: +camPitch.toFixed(2), zoom: +zoom.toFixed(2), v: +cycle.v.toFixed(1), h: +cycle.h.toFixed(2) }) };

@@ -3,8 +3,8 @@
 // so the whole campus has grass while only one patch is ever drawn. Each blade takes the colour of the ground it
 // stands on, so grass and ground melt together.
 import * as THREE from 'three';
-import { groundTex } from './data.js?v=270101203357';
-import { isTouch } from './controls.js?v=270101203357';
+import { groundTex } from './data.js?v=270102140909';
+import { isTouch } from './controls.js?v=270102140909';
 
 const HEAD = `
   uniform sampler2D uMask; uniform vec4 uBounds; uniform vec2 uCenter; uniform float uSize, uGrow, uTime; uniform vec3 uRider;

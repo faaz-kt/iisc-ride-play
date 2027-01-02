@@ -3,22 +3,23 @@
 // Everything is in GAME UNITS (1 unit = 2 real metres); src/data.js already holds them that way.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildings, lawns, treeSpecies, groundTex, BOUNDS } from './data.js?v=270101203357';
-import { trees } from './art.js?v=270101203357';
-import { pointInPoly } from './util.js?v=270101203357';
-import { loadGround } from './ground.js?v=270101203357';
-import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=270101203357';
-import { buildBuildings } from './buildings.js?v=270101203357';
-import { buildProps } from './props.js?v=270101203357';
-import { buildLabels } from './labels.js?v=270101203357';
-import { fluff, blossoms, leafMaterial, farCrown, seeThrough, barkMaterial, SEE_THROUGH } from './foliage.js?v=270101203357';
-import { buildWays } from './ways.js?v=270101203357';
-import { buildGreens } from './greens.js?v=270101203357';
-import { buildNightLights } from './heritage.js?v=270101203357';
-import { buildGrass } from './grass.js?v=270101203357';
-import { LEAF } from './foliage.js?v=270101203357';
-import { isTouch } from './controls.js?v=270101203357';
-import { loadModel, modelParts } from './models.js?v=270101203357';
+import { buildings, lawns, treeSpecies, groundTex, BOUNDS } from './data.js?v=270102140909';
+import { trees } from './art.js?v=270102140909';
+import { pointInPoly } from './util.js?v=270102140909';
+import { loadGround } from './ground.js?v=270102140909';
+import { mat, flatMat, contactShadowGeo, contactShadowMat } from './kit.js?v=270102140909';
+import { buildBuildings } from './buildings.js?v=270102140909';
+import { buildProps } from './props.js?v=270102140909';
+import { buildLabels } from './labels.js?v=270102140909';
+import { fluff, blossoms, leafMaterial, farCrown, seeThrough, barkMaterial, SEE_THROUGH } from './foliage.js?v=270102140909';
+import { buildFacades } from './facades.js?v=270102140909';
+import { buildWays } from './ways.js?v=270102140909';
+import { buildGreens } from './greens.js?v=270102140909';
+import { buildNightLights } from './heritage.js?v=270102140909';
+import { buildGrass } from './grass.js?v=270102140909';
+import { LEAF } from './foliage.js?v=270102140909';
+import { isTouch } from './controls.js?v=270102140909';
+import { loadModel, modelParts } from './models.js?v=270102140909';
 
 export const COLORS = {
   grass: '#98c662', grassEdge: '#8cba50', lawn: '#a9d372', dirt: '#c9a777', play: '#e6c995', clay: '#e2b45a',
@@ -413,6 +414,7 @@ export function buildWorld(scene) {
   // buildings (one group, so the camera can see through whatever blocks the view)
   const b = buildBuildings(buildings);
   root.add(b.group, b.lodGroup);
+  const facades = buildFacades(root, b.plain);
 
   const grass = buildGrass(root, painted);
   const greens = buildGreens(root, WIND), nightLights = buildNightLights(root);
@@ -431,17 +433,17 @@ export function buildWorld(scene) {
   };
 
   return {
-    colliders,
+    colliders, plain: b.plain, hideBlocks: (names) => facades.hide(names), labelAt: (ray) => updateLabels.at(ray),
     buildingsGroup: b.group,
-    // returns the name of the building the cycle is next to (or null)
+    // returns the place the cycle is next to (see src/labels.js), or null
     // eye: { horizon: 0..1 how much of the horizon shows, eyeY: height of what the camera follows, touch }
     update(dt, time, px, pz, cam, labelRange = 1, eye = { horizon: 0, eyeY: 1 }) {
       WIND.value = time; updatePetals(dt, time); updateSky(dt, cam, !!cam && cam.y > 66 + eye.eyeY); b.update(dt, time);
       const reach = Math.max(labelRange, 1 + eye.horizon * (eye.touch ? 0.35 : 0.9));
-      b.setNear(px, pz, reach); props.update(px, pz, labelRange); greens.update(px, pz); ways.update(px, pz, labelRange > 1.6); nightLights();
+      b.setNear(px, pz, reach); props.update(px, pz, labelRange); greens.update(px, pz); ways.update(px, pz, labelRange > 1.6); facades.update(px, pz, labelRange > 2); nightLights();
       if (cam) updateTrees(cam, px, pz, dt, eye);
       grass.update(time, px, pz, eye.reach || 60, eye.onGround, eye.px || 600, 0.35 + 0.65 * LEAF.light.value);
-      return updateLabels(px, pz, labelRange, 1 - 0.62 * eye.horizon, cam);
+      return updateLabels(px, pz, labelRange, 1 - 0.62 * eye.horizon, cam, eye.names !== false);
     },
   };
 }

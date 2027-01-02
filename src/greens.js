@@ -1,9 +1,9 @@
 // Small green things that make old stone look lived with: figs and ferns that have seeded themselves on the Main
 // Building's tower and ledges, clipped bushes along its foot, and undergrowth below the trees round it.
 import * as THREE from 'three';
-import { fluff, leafMaterial } from './foliage.js?v=270101203357';
-import { groves } from './art.js?v=270101203357';
-import { isTouch } from './controls.js?v=270101203357';
+import { fluff, leafMaterial } from './foliage.js?v=270102140909';
+import { groves } from './art.js?v=270102140909';
+import { isTouch } from './controls.js?v=270102140909';
 
 function rnd(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
 
@@ -40,6 +40,7 @@ export function buildGreens(root, wind) {
   for (let x = 27; x < 57; x += 1.1) if (Math.abs(x - 46) > 3.4) pots.push([x, -13.35 + R() * 0.08]);
   for (const [x, z] of pots) { const k = 0.2 + R() * 0.1; put(x, 0.5 + k * 0.5, z, k, 1.1 + R() * 0.5, LEAFY[Math.floor(R() * 4)]); if (R() < 0.5) put(x + (R() - 0.5) * 0.16, 0.72 + k, z + (R() - 0.5) * 0.16, k * 0.6, 1.5, '#5f8a3c'); }
   for (let i = 0; i < 40; i++) { const t = i / 39, y = 3.15 - t * 2.5; put(60.66 + (R() - 0.5) * 0.24, y, -31.42 + (R() - 0.5) * (0.3 + 0.55 * (1 - t)), 0.13 + R() * 0.15 * (1.35 - t), 1.2 + R() * 0.8, LEAFY[Math.floor(R() * 4)]); }
+  for (let i = 0; i < 46; i++) { const t = R(), y = 3.5 - t * 3.2; put(60.7 + R() * 0.22, y, -31.75 + (R() - 0.5) * (0.7 + 1.0 * t), 0.17 + R() * 0.2, 1.1 + R() * 0.7, LEAFY[Math.floor(R() * 4)]); }
   for (let i = 0; i < 14; i++) put(60.72 + R() * 0.16, 2.72 + R() * 0.22, -31.3 + R() * 2.6, 0.1 + R() * 0.09, 1.2, LEAFY[Math.floor(R() * 4)]);
   const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.19, 0.13, 0.34, 10).translate(0, 0.17, 0), new THREE.MeshLambertMaterial({ color: '#b5603c' }), pots.length);
   pots.forEach(([x, z], i) => pm.setMatrixAt(i, m.makeTranslation(x, 0.02, z))); pm.castShadow = true; pm.computeBoundingSphere(); root.add(pm);

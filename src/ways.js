@@ -4,13 +4,16 @@
 // The flat surfaces are simple strips and the bricks, joints and dry leaves are drawn in the shader, so they cost very
 // little and never look blurred. Anything solid (edging stones, hedges, posts) is only drawn near you.
 import * as THREE from 'three';
-import { roads, hand } from './waylook.js?v=270101203357';
-import { FORECOURT, PAVED, groves } from './art.js?v=270101203357';
-import { pointInPoly } from './util.js?v=270101203357';
-import { leafMaterial } from './foliage.js?v=270101203357';
-import { puff } from './greens.js?v=270101203357';
-import { NIGHT } from './buildings.js?v=270101203357';
-import { isTouch } from './controls.js?v=270101203357';
+import { roads, hand } from './waylook.js?v=270102140909';
+import { FORECOURT, PAVED, groves } from './art.js?v=270102140909';
+import { pointInPoly } from './util.js?v=270102140909';
+import { leafMaterial } from './foliage.js?v=270102140909';
+import { puff } from './greens.js?v=270102140909';
+import { NIGHT } from './buildings.js?v=270102140909';
+import { DOORS } from './doors.js?v=270102140909';
+import { DESIGN } from './design.js?v=270102140909';
+import { Near, stoneGeo } from './near.js?v=270102140909';
+import { isTouch } from './controls.js?v=270102140909';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function rnd(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
@@ -163,46 +166,10 @@ function surface(kind, off) {
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'attribute vec3 aS; varying vec3 vS; varying vec2 vW;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);').replace('#include <begin_vertex>', 'vec3 transformed = position; vS = aS; vW = position.xz;');
     sh.fragmentShader = COMMON + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `{ vec3 c; ${PAINT[kind]} diffuseColor.rgb = c; }`)
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vec3(1.10, 1.01, 0.82);');
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vec3(1.10, 1.0, 0.88);');
   };
   m.customProgramCacheKey = () => 'way-' + kind;
   return m;
-}
-
-// ---------------------------------------------------------------- solid things, drawn only near you
-const CELL = 12;
-export class Near {
-  // items: [x, y, z, turn, size along, up, across, colour]
-  constructor(root, geo, material, items, { R = 40, max = 800, shadow = true } = {}) {
-    this.R = R; this.cells = new Map(); const c = new THREE.Color();
-    for (const t of items) { const k = Math.floor(t[0] / CELL) + ',' + Math.floor(t[2] / CELL); c.set(t[7]); t[7] = [c.r, c.g, c.b]; (this.cells.get(k) || this.cells.set(k, []).get(k)).push(t); }
-    this.im = new THREE.InstancedMesh(geo, material, Math.min(max, Math.max(1, items.length))); this.max = this.im.instanceMatrix.count;
-    this.im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3);
-    this.im.count = 0; this.im.frustumCulled = false; this.im.castShadow = shadow; this.im.receiveShadow = true; root.add(this.im); this.last = null;
-  }
-  update(px, pz, far) {
-    this.im.visible = !far; if (far) return;
-    if (this.last && Math.hypot(px - this.last[0], pz - this.last[1]) < 4) return;
-    this.last = [px, pz];
-    const R = this.R, e = this.im.instanceMatrix.array, col = this.im.instanceColor.array, x0 = Math.floor((px - R) / CELL), x1 = Math.floor((px + R) / CELL), z0 = Math.floor((pz - R) / CELL), z1 = Math.floor((pz + R) / CELL);
-    let j = 0;
-    for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) for (const t of this.cells.get(a + ',' + b) || []) {
-      if (j >= this.max || (t[0] - px) ** 2 + (t[2] - pz) ** 2 > R * R) continue;
-      const c = Math.cos(t[3]), s = Math.sin(t[3]), o = j * 16;
-      e[o] = c * t[4]; e[o + 1] = 0; e[o + 2] = -s * t[4]; e[o + 3] = 0; e[o + 4] = 0; e[o + 5] = t[5]; e[o + 6] = 0; e[o + 7] = 0;
-      e[o + 8] = s * t[6]; e[o + 9] = 0; e[o + 10] = c * t[6]; e[o + 11] = 0; e[o + 12] = t[0]; e[o + 13] = t[1]; e[o + 14] = t[2]; e[o + 15] = 1;
-      col[j * 3] = t[7][0]; col[j * 3 + 1] = t[7][1]; col[j * 3 + 2] = t[7][2]; j++;
-    }
-    this.im.count = j; this.im.instanceMatrix.needsUpdate = true; this.im.instanceColor.needsUpdate = true;
-  }
-}
-// a block with its top edges taken off a little, sitting on the ground: 1 x 1 x 1
-function stoneGeo(b = 0.16) {
-  const P = [], q = (a, c, d, e) => P.push(...a, ...c, ...d, ...a, ...d, ...e), h = 0.5, t = h - b;
-  const B = [[-h, 0, -h], [h, 0, -h], [h, 0, h], [-h, 0, h]], M = [[-h, 1 - b, -h], [h, 1 - b, -h], [h, 1 - b, h], [-h, 1 - b, h]], T = [[-h, 1, -t], [h, 1, -t], [h, 1, t], [-h, 1, t]];
-  q(T[0], T[3], T[2], T[1]);
-  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; q(B[i], M[i], M[j], B[j]); q(M[i], T[i], T[j], M[j]); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g;
 }
 
 // ---------------------------------------------------------------- put it all together
@@ -218,13 +185,14 @@ export function buildWays(root, wind) {
       const k = gx + ',' + gz; (grid.get(k) || grid.set(k, []).get(k)).push(seg);
     }
   }
-  const blocked = (x, z, self, gap, feet) => {
+  const inPaved = (x, z) => PAVED.some((p) => pointInPoly(x, z, p.poly));
+  const blocked = (x, z, self, gap, feet, walks = false) => {
     for (const s of grid.get(Math.floor(x / G) + ',' + Math.floor(z / G)) || []) {
       if (s.r === self || (s.r.kind === 'foot' && !feet)) continue;
       const t = clamp(((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.L2, 0, 1);
-      if (Math.hypot(x - s.ax - t * s.dx, z - s.az - t * s.dz) < s.r.w / 2 + gap) return true;
+      if (Math.hypot(x - s.ax - t * s.dx, z - s.az - t * s.dz) < s.r.w / 2 + gap + (walks && s.r.walkW ? s.r.walkW + 0.2 : 0)) return true;
     }
-    return PAVED.some((p) => p.open && pointInPoly(x, z, p.poly));
+    return false;
   };
   // steps along a line beside the road, leaving out the mouths of other roads and paths. fn(x, z, dx, dz, n: steps since
   // the last gap, left: steps to the next one)
@@ -241,7 +209,7 @@ export function buildWays(root, wind) {
   }
   const turn = (dx, dz) => Math.atan2(-dz, dx);
   const EDGE = ['#b89c80', '#a98b6f', '#c2a88c', '#9f8970'], GREY = ['#a9a49a', '#99948a', '#b6b0a4', '#8d887f'];
-  const edging = (r, F, off, tones, opt = {}) => along(r, F, off, 0.5, { gap: 0.02, feet: true, ...opt }, (x, z, dx, dz) => stones.push([x, 0, z, turn(dx, dz) + (R() - 0.5) * 0.06, 0.47 + R() * 0.02, 0.085 + R() * 0.025, 0.1, tones[Math.floor(R() * 4)]]));
+  const edging = (r, F, off, tones, opt = {}) => along(r, F, off, 0.5, { gap: 0.02, feet: true, skip: inPaved, ...opt }, (x, z, dx, dz) => stones.push([x, 0, z, turn(dx, dz) + (R() - 0.5) * 0.06, 0.47 + R() * 0.02, 0.085 + R() * 0.025, 0.1, tones[Math.floor(R() * 4)]]));
   const inYard = (x, z) => pointInPoly(x, z, FORECOURT);
 
   for (const r of WAYS) {
@@ -253,7 +221,7 @@ export function buildWays(root, wind) {
       for (const f of frames(densify(smooth(r.pts)))) { if (far(f.x, f.z)) { if (run.length > 1) runs.push(run); run = []; } else run.push(f); }
       if (run.length > 1) runs.push(run);
       for (const q of runs) { const Q = q.length > 3 ? thin(q) : q; flat(r.surface).strip(Q, -h, h, 0.024); flat(r.surface).cap(Q[0], 1, h, 0.024, r.w); flat(r.surface).cap(Q[Q.length - 1], -1, h, 0.024, r.w); }
-      if (r.surface !== 'dirt') for (const s of [-1, 1]) edging(r, F, s * (h + 0.05), r.surface === 'pavers' ? EDGE : GREY, { skip: far });
+      if (r.surface !== 'dirt') for (const s of [-1, 1]) edging(r, F, s * (h + 0.05), r.surface === 'pavers' ? EDGE : GREY, { skip: (x, z) => far(x, z) || inPaved(x, z) });
       if (r.surface === 'slab') for (const s of [-1, 1]) along(r, F, s * (h + 0.3), 5.5, { gap: 0.3, feet: true }, (x, z, dx, dz, n) => { posts.push([x, 0, z, 0, 0.3, 0.44, 0.3, GREY[n % 4]]); colliders.push({ x, z, r: 0.14 }); });
       continue;
     }
@@ -300,8 +268,15 @@ export function buildWays(root, wind) {
     if (p.edge !== false) for (let i = 0; i < p.poly.length; i++) {
       if (p.skip && p.skip.includes(i)) continue;
       const a = p.poly[i], b = p.poly[(i + 1) % p.poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
-      for (let d = 0.25; d < L; d += 0.5) { const x = a[0] + dx * d, z = a[1] + dz * d; if (!blocked(x, z, null, 0.1, true) || p.open) stones.push([x, 0, z, turn(dx, dz) + (R() - 0.5) * 0.05, 0.47, 0.085 + R() * 0.02, 0.1, EDGE[Math.floor(R() * 4)]]); }
+      for (let d = 0.25; d < L; d += 0.5) { const x = a[0] + dx * d, z = a[1] + dz * d; if (!blocked(x, z, null, 0.1, true, true) && !PAVED.some((o) => o !== p && pointInPoly(x, z, o.poly))) stones.push([x, 0, z, turn(dx, dz) + (R() - 0.5) * 0.05, 0.47, 0.085 + R() * 0.02, 0.1, EDGE[Math.floor(R() * 4)]]); }
     }
+  }
+  // the way in to every department and hostel: a brick path from the road to the porch
+  for (const d of DOORS) {
+    if (!d.to || (DESIGN[d.b.key] && DESIGN[d.b.key].walk)) continue; const L = d.to - d.from + 0.3, m = (d.to + 0.3 + d.from) / 2, [nx, nz] = d.n, ux = nz, uz = -nx;
+    if (L > 0.6) flat('pavers').rect(d.mid[0] + nx * m, d.mid[1] + nz * m, nx, nz, L, 1.35, 0.0265);
+    for (const s of [-1, 1]) for (let o = d.from + 0.25; o < d.to - 0.15; o += 0.5) { const x = d.mid[0] + nx * o + ux * s * 0.73, z = d.mid[1] + nz * o + uz * s * 0.73; if (!blocked(x, z, null, 0.05, true, true)) stones.push([x, 0, z, turn(nx, nz) + (R() - 0.5) * 0.05, 0.47, 0.085 + R() * 0.02, 0.1, EDGE[Math.floor(R() * 4)]]); }
+    for (const s of [-1, 1]) colliders.push({ x: d.mid[0] + nx * 1.2 + ux * s * (Math.min(4.4, d.len * 0.55) / 2 - 0.16), z: d.mid[1] + nz * 1.2 + uz * s * (Math.min(4.4, d.len * 0.55) / 2 - 0.16), r: 0.12 });
   }
   // the raised crossing on Gulmohar Marg, near Parkia Path
   { const r = WAYS.find((w) => w.name === 'Gulmohar Marg'), F = frames(densify(r.pts)), f = F.reduce((a, b) => (Math.abs(b.z + 123) < Math.abs(a.z + 123) ? b : a)), dx = f.nz, dz = -f.nx;

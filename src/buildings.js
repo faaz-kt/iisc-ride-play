@@ -3,15 +3,17 @@
 // sheets), and hand-made extras for the landmarks (Main Building tower, Library glass front, signs...).
 // The New UG Complex is a building site: blue sheet barriers all round and tower cranes.
 import * as THREE from 'three';
-import { loadModel } from './models.js?v=270101203357';
+import { loadModel } from './models.js?v=270102140909';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   mat, flatMat, shadowed, box, cyl, signBoard, area, perimeter, centroid, offsetPoly, faceToward, groupOnFace,
   wallsGeo, capGeo, slopeGeo,
-} from './kit.js?v=270101203357';
-import { points, g as g2, roads as _roads } from './data.js?v=270101203357';
-import { pointInPoly } from './util.js?v=270101203357';
-import { isTouch } from './controls.js?v=270101203357';
+} from './kit.js?v=270102140909';
+import { points, g as g2, roads as _roads } from './data.js?v=270102140909';
+import { pointInPoly } from './util.js?v=270102140909';
+import { isTouch } from './controls.js?v=270102140909';
+import { frontDir, doorOf, porchOf } from './doors.js?v=270102140909';
+import { DESIGN, DARK, Kit } from './design.js?v=270102140909';
 
 // ---------------------------------------------------------------- wall textures
 // Each texture is one "bay": 2 units wide (one window) and one floor tall, or two floors for the
@@ -20,11 +22,12 @@ let seed = 7;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 function canvasTex(w, h, paint) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d');
+  const K = isTouch ? 2 : 3;   // painted at 2-3 times the size, so walls stay crisp close by
+  const c = document.createElement('canvas'); c.width = w * K; c.height = h * K;
+  const x = c.getContext('2d'); x.scale(K, K);
   paint(x, w, h);
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   return t;
 }
 function stone(x, X, Y, W, H, base) {
@@ -140,7 +143,7 @@ function defineWalls() {
     x.fillStyle = '#c9ba9c'; x.fillRect(0, 0, 14, T); x.fillRect(114, 0, 14, T); x.fillStyle = '#a5503c'; x.fillRect(0, T - 12, T, 12); }) };
   // Hypersonics lab (photo): white plaster, deep recessed windows in buff frames
   WALL.hyper = { tex: canvasTex(T, T, (x) => { x.fillStyle = '#f2f0ea'; x.fillRect(0, 0, T, T);
-    x.fillStyle = '#d6c7a6'; x.fillRect(30, 30, 68, 64); win(x, 38, 38, 52, 48, { frame: '#d6c7a6', fw: 2, glass: '#3b3a36', sill: false });
+    x.fillStyle = '#d6c7a6'; x.fillRect(30, 30, 68, 64); win(x, 38, 38, 52, 48, { frame: '#d6c7a6', fw: 2, glass: '#383c40', sill: false });
     x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(38, 38, 52, 5); }) };
   // ---- looks from Google Maps photos, 15 Dec (reference/places) ----
   // SERC / CDS: salmon-terracotta plaster, deep window slots
@@ -186,6 +189,36 @@ function defineWalls() {
     for (let i = 0; i < T; i += 32) { x.fillStyle = '#cfc7b4'; x.fillRect(i, 0, 8, T); }
     win(x, 12, 14, 104, 20, { frame: '#f1ede4', fw: 3, sill: false, glass: '#4b5a63' });
     x.fillStyle = '#8e8676'; x.fillRect(0, T - 14, T, 14); x.fillStyle = '#6f675b'; x.fillRect(44, 62, 40, 52); }) };
+  // ---- looks corrected on 2 Jan 2027, each against real photos (notes/exteriors_from_antigravity.md) ----
+  // SERC / CDS: orange-ochre plaster, maroon strips with the windows in them
+  WALL.serc = { tex: canvasTex(T, T, (x) => { x.fillStyle = '#dd9b57'; x.fillRect(0, 0, T, T);
+    x.fillStyle = '#8e332d'; x.fillRect(40, 0, 48, T); win(x, 46, 26, 36, 66, { frame: '#a5483c', fw: 2, glass: '#3a464e', sill: false }); }) };
+  // Electrical Engineering: cream-beige stone blocks, a teal band at each floor, slate-blue shutters
+  WALL.ee = { tex: canvasTex(T, T, (x) => { stone(x, 0, 0, T, T, '#d3c6a8'); win(x, 42, 30, 44, 58, { frame: '#e0d6bd', fw: 11, glass: '#3d4a56', sill: false });
+    x.fillStyle = '#6a8a9c'; x.fillRect(33, 30, 9, 58); x.fillRect(86, 30, 9, 58); x.fillRect(62, 30, 4, 58); x.fillStyle = '#3f8d96'; x.fillRect(0, 0, T, 9); }) };
+  // ECE: pinkish-beige stone blocks, brown window frames, salmon sunshades
+  WALL.ece2 = { tex: canvasTex(T, T, (x) => { stone(x, 0, 0, T, T, '#d6bfa9'); win(x, 40, 34, 48, 58, { frame: '#7d4b3a', fw: 4, glass: '#414a50' }); x.fillStyle = '#7d4b3a'; x.fillRect(62, 34, 4, 58); }) };
+  // Signal Processing: pale bands between rough stone piers, long dark windows
+  WALL.sigproc = { tex: canvasTex(T, T, (x) => { x.fillStyle = '#dddcd5'; x.fillRect(0, 0, T, T); x.fillStyle = '#33404a'; x.fillRect(0, 30, T, 46);
+    x.fillStyle = '#dddcd5'; for (let i = 22; i < T; i += 26) x.fillRect(i, 30, 3, 46); stone(x, 0, 0, 22, T, '#a99d89'); }) };
+  // CSA today: beige-grey plaster, windows deep inside square hoods
+  WALL.csa = { tex: canvasTex(T, T, (x) => { x.fillStyle = '#d8cfbd'; x.fillRect(0, 0, T, T); x.fillStyle = '#c9bfab'; x.fillRect(0, 104, T, 5);
+    win(x, 36, 34, 56, 54, { frame: '#c2b8a4', fw: 6, glass: '#414d56', sill: false }); x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(36, 34, 56, 8); x.fillStyle = '#c2b8a4'; x.fillRect(62, 34, 4, 54); }) };
+  // Civil: grey-buff stone blocks, tall windows in brown-red frames
+  WALL.civil = { tex: canvasTex(T, T, (x) => { stone(x, 0, 0, T, T, '#bcae93'); win(x, 38, 20, 52, 76, { frame: '#8d3f2d', fw: 5, glass: '#454e55' }); x.fillStyle = '#8d3f2d'; x.fillRect(62, 20, 4, 76); x.fillRect(38, 44, 52, 4); }) };
+  // MRC: grey-white rough plaster, long windows, maroon beams
+  WALL.mrc = { tex: canvasTex(T, T, (x) => { x.fillStyle = '#cbc8c1'; x.fillRect(0, 0, T, T); for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(70,66,60,${0.05 + rnd() * 0.12})`; x.fillRect(rnd() * T, rnd() * T, 2, 2); }
+    win(x, 14, 30, 100, 44, { frame: '#e3e1db', fw: 3, glass: '#3c464d', sill: false }); x.fillStyle = '#e3e1db'; x.fillRect(46, 30, 3, 44); x.fillRect(79, 30, 3, 44); x.fillStyle = '#8f2e2c'; x.fillRect(0, 98, T, 14); }) };
+  // Aerospace: tan plaster, plain square windows
+  WALL.aerotan = { tex: canvasTex(T, T, (x) => { x.fillStyle = '#dcc493'; x.fillRect(0, 0, T, T); win(x, 42, 36, 44, 46, { frame: '#c9ae79', fw: 4, glass: '#3e4a52' }); x.fillStyle = '#8a4a32'; x.fillRect(62, 36, 4, 46); }) };
+  // Chemical Sciences: cream above, burnt-orange ground floor, orange inside every window recess (four floors in one picture)
+  WALL.chemsci = { full: true, tex: canvasTex(T, T * 4, (x) => { for (let f = 0; f < 4; f++) { const Y = f * T, low = f === 3;
+    x.fillStyle = low ? '#cd7b46' : '#f1dfc4'; x.fillRect(0, Y, T, T); x.fillStyle = low ? '#a9562b' : '#d9824f'; x.fillRect(36, Y + 28, 56, 62);
+    win(x, 46, Y + 34, 42, 54, { frame: low ? '#a9562b' : '#d9824f', fw: 2, glass: '#434c52', sill: false }); x.fillStyle = 'rgba(0,0,0,0.14)'; x.fillRect(36, Y + 28, 56, 5); } }) };
+  // single-storey stone buildings with tiled roofs and green awnings: CPDM, old Inorganic and Physical Chemistry, the stores beside OPB
+  const lowStone = (base, green) => canvasTex(T, T, (x) => { stone(x, 0, 0, T, T, base); x.fillStyle = shade(base, 0.84); x.fillRect(0, T - 12, T, 12);
+    win(x, 42, 44, 44, 58, { frame: green, fw: 5, glass: '#33413f' }); x.fillStyle = green; x.fillRect(62, 44, 4, 58); x.fillRect(42, 62, 44, 3); });
+  WALL.cpdm = { tex: lowStone('#c2aa82', '#2c6a4b') }; WALL.ipc = { tex: lowStone('#cfa668', '#2f5f58') }; WALL.stores = { tex: lowStone('#b2a48d', '#2f7d4f') };
   WALL.plain = { tex: canvasTex(T, T, (x) => { x.fillStyle = '#e4dac8'; x.fillRect(0, 0, T, T); win(x, 40, 38, 48, 52, { frame: '#f3ede1', fw: 4, glass: '#55636d' }); }) };
   WALL.opb = { tex: canvasTex(T, T, (x) => { // honey-coloured granite, tall windows, dark green awnings
     stone(x, 0, 0, T, T, '#c2aa7f');
@@ -227,8 +260,16 @@ function defineWalls() {
 }
 
 const wallMats = new Map();
+// What the shader needs to decide, room by room, which windows are lit after dark: a number made from the building's
+// name (so no two buildings match), how tall a floor is, and how many windows one wall picture has.
+function lightSwitches(geo, key, floorH, tileW) {
+  let s = 7; for (const c of key) s = (s * 31 + c.charCodeAt(0)) % 997;
+  const n = geo.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = s; a[i * 3 + 1] = floorH; a[i * 3 + 2] = tileW / 2; }
+  geo.setAttribute('aNight', new THREE.BufferAttribute(a, 3));
+}
 // how dark it is (0 day .. 1 night), set by src/daynight.js; windows light up with it
-export const NIGHT = { k: 0, set(k) { this.k = k; for (const m of wallMats.values()) m.emissiveIntensity = k * 0.9; } };
+export const NIGHT = { k: 0, set(k) { this.k = k; DARK.value = k; for (const m of wallMats.values()) m.emissiveIntensity = k * 0.9; } };
 function wallMat(style) {
   if (!WALL.granite) defineWalls();
   const w = WALL[style] || WALL.plain;
@@ -244,7 +285,23 @@ function wallMat(style) {
     }
     x.putImageData(d, 0, 0);
     const em = new THREE.CanvasTexture(c); em.colorSpace = THREE.SRGBColorSpace; em.wrapS = em.wrapT = THREE.RepeatWrapping;
-    wallMats.set(style, new THREE.MeshStandardMaterial({ map: w.tex, roughness: 0.92, metalness: 0, emissive: '#ffffff', emissiveMap: em, emissiveIntensity: NIGHT.k * 0.9 }));
+    const wm = new THREE.MeshStandardMaterial({ map: w.tex, roughness: 0.92, metalness: 0, emissive: '#ffffff', emissiveMap: em, emissiveIntensity: NIGHT.k * 0.9 });
+    wm.onBeforeCompile = (sh) => {
+      sh.vertexShader = 'attribute vec3 aNight; varying vec3 vWp, vNight;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vNight = aNight;');
+      sh.fragmentShader = `varying vec3 vWp, vNight;
+        float wh(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+        float wn(vec2 p){ vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + vec2(1.0, 1.0)), f.x), f.y); }\n` + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { float u = vWp.x + vWp.z, run = smoothstep(0.52, 0.86, wn(vec2(u * 2.3, 3.0))) * (0.35 + 0.65 * fract(vMapUv.y));
+          diffuseColor.rgb *= 1.0 - 0.13 * run; diffuseColor.rgb *= 0.95 + 0.1 * wn(vec2(u * 0.55, vWp.y * 0.7));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.74, 0.70, 0.62), smoothstep(0.95, 0.15, vWp.y) * (0.35 + 0.4 * wn(vec2(u * 1.7, 9.0)))); }`)
+        // about half the rooms have a light on: some bright, some dim, a third of them with white tube lights
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { vec2 room = vec2(floor(vMapUv.x * vNight.z + 0.001) + floor(vNight.x + 0.5) * 3.0, floor(vWp.y / vNight.y + 0.001));
+          float on = step(wh(room + 0.5), 0.48), how = wh(room + 91.5);
+          totalEmissiveRadiance *= mix(0.04, mix(0.5, 1.1, how), on) * mix(vec3(1.0), vec3(0.74, 1.2, 3.3), step(0.66, fract(how * 7.3))); }`);
+    };
+    wm.customProgramCacheKey = () => 'wall';
+    wallMats.set(style, wm);
   }
   return { m: wallMats.get(style), full: !!w.full, tileW: w.tileW || 2 };
 }
@@ -254,7 +311,8 @@ const ROOF = {
   'Main Building': ['tile', 1.7], OPB: ['tile', 2.0, null, 3.2], Kabini: ['tile', 1.2], 'E Block': ['tile', 1.2],
   'Student Council Office': ['tile', 1.0], x8: ['tile', 1.0], 'bldg -71,161': ['tile', 0.9], 'Faculty Club': ['tile', 0.9],
   'bldg -52,161': ['sheet', 1.1, '#4f8f5e'], // indoor tennis court: green metal roof
-  'UG labs': ['sheet', 0.6], 'Little Elly': ['tile', 0.8], 'Centre for Product Design and Manufacturing (CPDM)': ['tile', 1.1], 'Centenary Visitors House': ['tile', 1.3], 'Main Guest House': ['tile', 1.3],
+  'Advanced Facility for Microscopy and Microanalysis': ['tile', 1.5],   // IISc's 2025-26 annual report: repairs to its Mangalore-tile roof
+  'UG labs': ['sheet', 0.6], 'Little Elly': ['tile', 0.8], 'Centre for Product Design and Manufacturing (CPDM)': ['tile', 1.5], 'Inorganic and Physical Chemistry': ['tile', 1.6, null, 3.2], 'bldg 84,276': ['tile', 1.7, null, 3.2], 'Centenary Visitors House': ['tile', 1.3], 'Main Guest House': ['tile', 1.3],
 };
 const WALL_OF = { 'New Boys Hostel': 'nbh', 'Main Building': 'main', OPB: 'opb', Library: 'library', 'E Block': 'eblock', 'UG labs': 'uglabs', Nesara: 'cream',
   // departments, from campus tour videos (data/look_notes.md)
@@ -275,27 +333,13 @@ const WALL_OF = { 'New Boys Hostel': 'nbh', 'Main Building': 'main', OPB: 'opb',
   'Interdisciplinary Centre for Water Research': 'icwar', 'Centre for Earth Sciences': 'cream',
   'Combustion, Gasification and Propulsion Laboratory': 'labshed', 'Laboratory for Hypersonic and Shock Wave Research': 'hyper', 'Structures Lab': 'labshed',
   'Hydraulics Lab': 'labshed', 'Low Speed Aerodynamics Lab': 'labshed', 'Soil Mechanics Laboratory': 'labshed', 'Gas and Steam House': 'labshed',
-  'Diesel Captive Power Station': 'labshed', 'Hangar': 'labshed', 'HAL-IISc Skill Development Center': 'labshed' };
-// entrance boards seen in the videos: [text, board colour, letter colour]
-const BOARD_OF = {
-  'Division of Biological Sciences': ['Biological Sciences', '#8a2f2a', '#ffffff'], 'Department of Physics': ['PHYSICAL SCIENCES', '#4a4038', '#e9dcc0'],
-  'Supercomputer Education and Research Centre': ['SUPERCOMPUTER EDUCATION AND RESEARCH CENTRE', '#7a3a26', '#f3e2c8'],
-  'Centre for Nano Science and Engineering': ['CeNSE', '#ffffff', '#2f4f7a'], 'Mechanical Engineering': ['MECHANICAL ENGINEERING', '#efe4c6', '#6b5a3a'],
-  'Centre for Product Design and Manufacturing (CPDM)': ['CPDM', '#b4ab9a', '#3a3530'], 'Centre for High Energy Physics': ['Centre for High Energy Physics', '#2f6b3e', '#ffffff'],
-  'Department of Aerospace Engineering': ['AEROSPACE ENGINEERING', '#2b2b2b', '#ffffff'], 'Janata Bazaar': ['JANATA BAZAAR', '#c0392b', '#ffffff'],
-  'Computer Science and Automation': ['COMPUTER SCIENCE AND AUTOMATION', '#2f7a4f', '#ffffff'],
-  'A V Rama Rao Auditorium': ['CHEMICAL SCIENCES', '#d9824f', '#ffffff'],
-  'Centre for Atmospheric and Oceanic Sciences': ['CENTRE FOR ATMOSPHERIC AND OCEANIC SCIENCES', '#8a7a64', '#f4ecd8'],
-  'Health centre': ['HEALTH CENTRE', '#2f7a4f', '#ffffff'], 'NMR centre': ['NMR RESEARCH CENTRE', '#f4f4f2', '#2f5aa8'],
-  'Laboratory for Hypersonic and Shock Wave Research': ['LABORATORY FOR HYPERSONIC AND SHOCK WAVE RESEARCH', '#f2f0ea', '#5577b8'],
-  'Civil Engineering': ['CIVIL ENGINEERING', '#d8cba8', '#d2401e'],
-  'Supercomputer Education and Research Centre': ['SUPERCOMPUTER EDUCATION AND RESEARCH CENTRE', '#5b4636', '#efe6d6'],
-  'Department of Materials Engineering': ['MATERIALS ENGINEERING', '#6b2f27', '#f4efe6'],
-  'Mechanical Engineering': ['MECHANICAL ENGINEERING', '#efe7cf', '#6b4b2e'],
-  'Molecular Biophysics': ['MOLECULAR BIOPHYSICS', '#e3e1da', '#c4302b'],
-  'Instrumentation and Applied Physics': ['INSTRUMENTATION & APPLIED PHYSICS', '#1d4f9c', '#ffffff'],
-  'Faculty Club': ['FACULTY CLUB', '#1f3f8c', '#ffffff'] };
-const TRIM = { nbh: '#f3ecdc', newhostel: '#ddd7ca', granite: '#e3dccb', cream: '#e2d4b0', white: '#e6e0d3', hostel: '#d9c27e', mess: '#e8dfc8', bank: '#1f5fa8', sbi: '#c9ccce', sarvam: '#e0897a', school: '#e8553f', plain: '#d9cfbd' };
+  'Diesel Captive Power Station': 'labshed', 'Hangar': 'labshed', 'HAL-IISc Skill Development Center': 'labshed',
+  // corrected on 2 Jan 2027 against real photos
+  'Electrical Engineering': 'ee', 'Computer Science and Automation': 'csa', 'Signal Processing Lab, ECE': 'sigproc', 'Civil Engineering': 'civil',
+  'Materials Research Center': 'mrc', 'Department of Aerospace Engineering': 'aerotan', 'Inorganic and Physical Chemistry': 'ipc',
+  'Centre for Product Design and Manufacturing (CPDM)': 'cpdm', 'bldg 84,276': 'stores' };
+const TRIM = { ee: '#4a8f97', ece2: '#d98f78', serc: '#c98243', csa: '#d3c9b6', civil: '#cbbd9a', mrc: '#a5392f', chemsci: '#e6c6a2', aerotan: '#cdb27e', sigproc: '#e4e3dd',
+  cpdm: '#b9a47e', ipc: '#c9a062', stores: '#a89a83', nbh: '#f3ecdc', newhostel: '#ddd7ca', granite: '#e3dccb', cream: '#e2d4b0', white: '#e6e0d3', hostel: '#d9c27e', mess: '#e8dfc8', bank: '#1f5fa8', sbi: '#c9ccce', sarvam: '#e0897a', school: '#e8553f', plain: '#d9cfbd' };
 const TANKS = new Set(['Girls hostel', 'New Boys Hostel', 'BPCL hostel', 'Rohini (LR-Block)', 'Bharani (LB-Block)', 'Krithika', 'Ashwini', 'Mrigasira (LM-Block)', 'S-Block', 'N-Block', 'C Block (approx)', 'Mess C, D']);
 
 // No hand-set roof: a red-orange roof on the aerial view is Mangalore tiles (sloped), anything else a flat
@@ -310,26 +354,32 @@ function autoRoof(b) {
 }
 
 // Aerial photos are hazy and a little dark: lift the measured roof colour into the toy palette
-// (lighter, a touch more saturated), keeping its hue.
-const _rc = new THREE.Color(), _hsl = {};
-function roofTone(hex) {
-  _rc.set(hex).getHSL(_hsl, THREE.SRGBColorSpace);
-  const l = THREE.MathUtils.clamp(_hsl.l * 1.12 + 0.07, 0.34, 0.88), sat = THREE.MathUtils.clamp(_hsl.s * 1.2, 0, 0.62);
-  return "#" + _rc.setHSL(_hsl.h, sat, l, THREE.SRGBColorSpace).getHexString();
+// (lighter, a touch more saturated), keeping its hue. Reddish roofs are not lightened, or they turn pink; sloped ones
+// are Mangalore tiles, so half of their colour is that of a real tile.
+const _rc = new THREE.Color(), _hsl = {}, CLAY = new THREE.Color('#b9593c');
+function roofTone(b) {
+  _rc.set(b.roof).getHSL(_hsl, THREE.SRGBColorSpace);
+  if ((ROOF[b.key] || autoRoof(b))[0] === 'tile') return '#' + _rc.set(b.roof).lerp(CLAY, 0.5).getHexString();
+  _rc.set(b.roof).getHSL(_hsl, THREE.SRGBColorSpace);
+  const red = _hsl.h < 0.075 || _hsl.h > 0.95;
+  const l = THREE.MathUtils.clamp(_hsl.l * (red ? 1.04 : 1.12) + (red ? 0.03 : 0.07), 0.34, 0.88), sat = THREE.MathUtils.clamp(_hsl.s * 1.2, 0, 0.62);
+  return '#' + _rc.setHSL(red ? (_hsl.h + 0.015) % 1 : _hsl.h, sat, l, THREE.SRGBColorSpace).getHexString();
 }
 
 // ---------------------------------------------------------------- one building
+const floorsOf = (h) => Math.max(1, Math.round(h / 1.6 - 0.01));   // about 3.2 m a floor; 8 m is two tall floors
 function makeBuilding(b) {
   const grp = new THREE.Group();
   grp.name = b.key;
   const poly = b.poly, h = b.h;
   const style = WALL_OF[b.key] || b.style;
   const { m: wm, full, tileW } = wallMat(style);
-  const floors = Math.max(1, Math.round(h / 1.6));
-  grp.add(shadowed(new THREE.Mesh(wallsGeo(poly, 0, h, full ? h : h / floors, tileW), wm)));
+  const floors = floorsOf(h), wg = wallsGeo(poly, 0, h, full ? h : h / floors, tileW);
+  lightSwitches(wg, b.key, h / floors, tileW);
+  grp.add(shadowed(new THREE.Mesh(wg, wm))); grp.children[0].userData.part = 'wall';
 
   const [roofKind, rise, roofColor0, maxInset] = ROOF[b.key] || autoRoof(b);
-  const roofColor = b.roof ? roofTone(b.roof) : roofColor0;   // the colour seen on the aerial view, if any
+  const roofColor = b.roof ? roofTone(b) : roofColor0;   // the colour seen on the aerial view, if any
   const trim = TRIM[style] || TRIM[b.style] || '#e3dccb';
   if (roofKind === 'flat') {
     // parapet: a slightly wider band at the top (gives the toy a soft bevelled edge), then the roof slab inside it
@@ -351,14 +401,6 @@ function makeBuilding(b) {
   }
   const extra = EXTRAS[b.key];
   if (extra) extra(grp, b);
-  const board = BOARD_OF[b.key];
-  if (board) {   // name board over the entrance, on the side facing the nearest road
-    const f = faceToward(b.poly, ...frontDir(b.poly));
-    const g = groupOnFace(f, 0, 0);
-    const w = Math.min(f.len * 0.8, Math.max(3.2, board[0].length * 0.24));
-    g.add(sign(board[0], w, 0.62, { bg: board[1], fg: board[2], size: 64 }, Math.min(h - 0.4, 2.3), 0.08));
-    grp.add(g);
-  }
   return grp;
 }
 
@@ -475,23 +517,6 @@ function waterTanks(grp, poly, y) {
   }
 }
 
-// the direction (dx, dz) from a building to the nearest road: where its front is
-function frontDir(poly) {
-  const [cx, cz] = centroid(poly);
-  let best = [0, -1], bd = Infinity;
-  for (const r of _roads) {
-    if (r.kind === 'highway') continue;
-    for (let i = 0; i < r.pts.length - 1; i++) {
-      const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1];
-      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
-      const t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cz - az) * dz) / L2));
-      const qx = ax + t * dx, qz = az + t * dz, d = Math.hypot(qx - cx, qz - cz);
-      if (d < bd && d > 0.01) { bd = d; best = [(qx - cx) / d, (qz - cz) / d]; }
-    }
-  }
-  return best;
-}
-
 // ---------------------------------------------------------------- landmark extras
 const sign = (text, w, h, opts, y, out = 0.06) => { const s = signBoard(text, w, h, opts); s.position.set(0, y, out); return s; };
 
@@ -517,14 +542,48 @@ function jet() {
   return j;
 }
 
+// a name stone on the grass beside the entrance path, at its real size (about 2.5 m by 1.2 m): a frame (brick or stone), a dark
+// panel, light letters. Only for buildings whose photos show one.
+function lawnSign(b, text, { w = 1.25, h = 0.6, frame = '#9a5a44', panel = '#211f1e', fg = '#d6b25e', side = 1 } = {}) {
+  const f = faceToward(b.poly, ...frontDir(b.poly)), { W } = porchOf(b.h, f.len), g = groupOnFace(f, side * (W / 2 + 0.9 + w / 2), 0);
+  g.add(box(w, h, 0.18, frame, 0, 0, 2.5), box(w + 0.07, 0.05, 0.23, shade(frame, 1.15), 0, h, 2.5), box(w - 0.15, h - 0.17, 0.03, panel, 0, 0.09, 2.6));
+  g.add(sign(text, w - 0.2, h - 0.22, { bg: panel, fg, size: 200, radius: 4 }, h / 2, 2.622));
+  return g;
+}
+
 const EXTRAS = {
+  // SERC building: black stone of Computational and Data Sciences, which shares it (photo)
+  'Supercomputer Education and Research Centre'(grp, b) { grp.add(lawnSign(b, 'COMPUTATIONAL\n& DATA SCIENCES', { frame: '#2b2827', panel: '#1d1b1b', side: -1 })); },
+  // CSA: black name stone under a terracotta half-ring (photo)
+  'Computer Science and Automation'(grp, b) {
+    const f = faceToward(b.poly, ...frontDir(b.poly)), { W } = porchOf(b.h, f.len), g = groupOnFace(f, -(W / 2 + 2.4), 0);
+    const ring = new THREE.Shape(); ring.absarc(0, 0, 1.25, 0, Math.PI, false); ring.absarc(0, 0, 0.95, Math.PI, 0, true);
+    const arch = shadowed(new THREE.Mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.36, bevelEnabled: false, curveSegments: 14 }), mat('#b5604a'))); arch.position.set(0, 0.16, 2.3); g.add(arch);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.96, 20, 0, Math.PI), mat('#23201f')); face.position.set(0, 0.16, 2.56); g.add(face, box(2.9, 0.18, 0.7, '#cfc6b4', 0, 0, 2.48));
+    g.add(sign('CSA', 1.2, 0.5, { bg: null, fg: '#e8d9b4', size: 220 }, 0.5, 2.6)); g.scale.setScalar(0.55); g.position.x += f.n[0] * 1.1; g.position.z += f.n[1] * 1.1; grp.add(g);   // real size: the ring is about 2.7 m wide
+  },
+  // Centre for Neuroscience: an open terrace on white columns over the entrance, under a brown tiled gable roof (photo)
+  'Centre for Neuroscience'(grp, b) {
+    const f = faceToward(b.poly, ...frontDir(b.poly)), g = groupOnFace(f, 0, 0), W = 6.4, D = 3.9, Y = 2.0, white = '#e9e8e3', R = Y + 2.0;
+    g.add(box(W, 0.55, D, white, 0, Y - 0.2, D / 2));                                                        // the terrace floor
+    for (const x of [-W / 2 + 0.2, -W / 6, W / 6, W / 2 - 0.2]) g.add(box(0.34, Y - 0.2, 0.34, white, x, 0, D - 0.25));
+    for (const [w, d, x, z] of [[W, 0.05, 0, D - 0.05], [0.05, D, -W / 2 + 0.05, D / 2], [0.05, D, W / 2 - 0.05, D / 2]]) for (const y of [0.32, 0.56]) g.add(box(w, 0.05, d, '#d9dad6', x, Y + y, z));
+    for (let x = -W / 2 + 0.05; x <= W / 2; x += 0.45) g.add(box(0.04, 0.26, 0.04, '#d9dad6', x, Y + 0.34, D - 0.05));   // railing
+    for (const x of [-W / 2 + 0.2, W / 2 - 0.2]) for (const z of [0.5, D - 0.3]) g.add(box(0.1, R - Y - 0.3, 0.1, '#d8cfa4', x, Y + 0.35, z));
+    for (const s of [-1, 1]) {   // the two slopes, with the ridge running out from the building
+      const roof = box(W / 2 + 0.75, 0.12, D + 1.0, '#8f5743', 0, 0, 0), a = 0.36; roof.rotation.z = -s * a; roof.position.set(s * (W / 4 + 0.22), R + 0.62 - (W / 4 + 0.22) * Math.tan(a) + 0.5, D / 2 + 0.3); g.add(roof);
+      const beam = box(W / 2 + 0.7, 0.1, 0.08, '#d8cfa4', 0, 0, 0); beam.rotation.z = -s * a; beam.position.set(s * (W / 4 + 0.2), R + 0.5 - (W / 4 + 0.2) * Math.tan(a) + 0.5, D + 0.7); g.add(beam);
+    }
+    g.add(box(W, 0.1, 0.08, '#d8cfa4', 0, R - 0.02, D + 0.6), box(0.1, 1.05, 0.08, '#d8cfa4', 0, R, D + 0.6));               // the truss in the gable
+    grp.add(g);
+  },
   // Centre for Earth Sciences: free-standing green-marble name stone with brass letters by the path (photo)
   'Centre for Earth Sciences'(grp, b) {
     const f = faceToward(b.poly, ...frontDir(b.poly));
     const g = groupOnFace(f, 0, 0);
     g.add(box(2.6, 1.3, 0.35, '#e6e1d6', 0, 0, 2.6), box(2.2, 1.0, 0.1, '#2f5a46', 0, 0.12, 2.8));
     g.add(sign('CENTRE FOR EARTH SCIENCES', 2.0, 0.6, { bg: '#2f5a46', fg: '#c9a14a', size: 64 }, 0.62, 2.86));
-    grp.add(g);
+    g.scale.setScalar(0.5); g.position.x += f.n[0] * 1.4; g.position.z += f.n[1] * 1.4; grp.add(g);   // real size
   },
   // Chemical Sciences: rows of white fume-hood stacks on the roof (Google Maps photo)
   'A V Rama Rao Auditorium'(grp, b) {
@@ -534,14 +593,6 @@ const EXTRAS = {
       const px = cx + (x - cx) * 0.62, pz = cz + (z - cz) * 0.62;
       grp.add(cyl(0.32, 0.38, 1.6, '#eef0ee', 10, px, b.h, pz), cyl(0.5, 0.36, 0.35, '#dfe3e2', 10, px, b.h + 1.6, pz));
     });
-  },
-  // DESE: red entrance tower with the orange name board (Google Maps photo)
-  'Department of Electronic Systems Engineering'(grp, b) {
-    const f = faceToward(b.poly, ...frontDir(b.poly));
-    const g = groupOnFace(f, 0, 0);
-    g.add(box(4.6, b.h + 0.8, 1.6, '#b8432f', 0, 0, 0.5), box(5.2, 0.25, 2.6, '#d9d3c6', 0, 1.9, 1.0));
-    g.add(sign('DEPARTMENT OF ELECTRONIC SYSTEMS ENGINEERING', 3.8, 0.55, { bg: '#e8742c', fg: '#ffffff', size: 64 }, 2.5, 1.32));
-    grp.add(g);
   },
   // CeNSE: white tensile-fabric canopies over the walk to its entrance, palms alongside (campus tour video)
   'Centre for Nano Science and Engineering'(grp, b) {
@@ -900,7 +951,7 @@ const WALL_TINT = { nbh: '#e6dfd0', granite: '#b7b0a3', cream: '#e8dcbf', hostel
 
 export function buildBuildings(list) {
   const group = new THREE.Group(), lodGroup = new THREE.Group();
-  const updates = [], waiting = [];
+  const updates = [], waiting = [], plain = [], designs = [];
   const tiles = new Map();
   const tileOf = (x, z) => {
     const k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE);
@@ -915,11 +966,18 @@ export function buildBuildings(list) {
     else {
       grp = makeBuilding(b);
       const name = MODEL_OF[b.key];
+      if (!name) { const style = WALL_OF[b.key] || b.style; plain.push({ b, style, designed: !!DESIGN[b.key], floors: floorsOf(b.h), door: doorOf.get(b.key), trim: TRIM[style] || TRIM[b.style] || '#e3dccb', cx, cz }); }
+      if (DESIGN[b.key]) designs.push({ x0: Math.min(...b.poly.map((p) => p[0])), x1: Math.max(...b.poly.map((p) => p[0])), z0: Math.min(...b.poly.map((p) => p[1])), z1: Math.max(...b.poly.map((p) => p[1])), go() {   // its own walls and parts replace the painted ones (src/design.js)
+        const k = new Kit(b, floorsOf(b.h)); DESIGN[b.key].build(k); this.fine = null;
+        for (const o of k.done().children.slice()) { grp.add(o); if (o.userData.fine) this.fine = o; }
+        for (const o of grp.children) if (o.userData.part === 'wall') o.visible = false;
+      } });
       if (name) waiting.push({ cx, cz, go: () => loadModel(name).then((m) => { if (!m) return; for (const o of grp.children) o.visible = false; grp.add(m); }) });
     }
+    grp.name = b.key;   // tapping a building finds its card by this
     group.add(grp);
     t.members.push(grp);
-    const roof = b.roof ? roofTone(b.roof) : (WALL_TINT[WALL_OF[b.key]] || WALL_TINT[b.style] || '#d8cfbf');
+    const roof = b.roof ? roofTone(b) : (WALL_TINT[WALL_OF[b.key]] || WALL_TINT[b.style] || '#d8cfbf');
     t.geos.push(...lodGeo(b, roof));
   }
   const lodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
@@ -935,6 +993,12 @@ export function buildBuildings(list) {
   const NEAR = isTouch ? 100 : 135;   // phones: a little less in full detail
   function setNear(px, pz, range = 1) {
     const R = NEAR * Math.max(1, range);
+    let next = null, best = R;   // designs are built one at a time so riding stays smooth, the nearest building first
+    for (const d of designs) {
+      const far = Math.hypot(Math.max(d.x0 - px, 0, px - d.x1), Math.max(d.z0 - pz, 0, pz - d.z1));   // from its nearest side
+      if (d.go) { if (far < best) { best = far; next = d; } } else if (d.fine) d.fine.visible = far < (isTouch ? 30 : 48);   // thin bars and frames only close by
+    }
+    if (next) { next.go(); next.go = null; }
     // a landmark's detailed model downloads only when you get close to it; until then its simple version stands there
     for (let i = waiting.length - 1; i >= 0; i--) if (Math.hypot(waiting[i].cx - px, waiting[i].cz - pz) < R * 0.8) waiting.splice(i, 1)[0].go();
     for (const t of tiles.values()) {
@@ -946,5 +1010,5 @@ export function buildBuildings(list) {
       if (t.lod) t.lod.visible = !near;
     }
   }
-  return { group, lodGroup, polys: extraColliders, setNear, update: (dt, time) => updates.forEach((u) => u(dt, time)) };
+  return { group, lodGroup, plain, polys: extraColliders, setNear, update: (dt, time) => updates.forEach((u) => u(dt, time)) };
 }

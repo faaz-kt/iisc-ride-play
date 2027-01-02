@@ -6,6 +6,7 @@
 //   op_  OPB             rough-faced granite. At night a small warm lamp between every two windows lights the stone upwards
 // A model's material gets its finish from its name (blender/models/*.py).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const NIGHT_U = { value: 0 };
 export const setHeritageNight = (k) => { NIGHT_U.value = k; };
@@ -52,19 +53,19 @@ const ASHLAR = `
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.60, 0.585, 0.60), clamp(s * st, 0.0, 1.0) * 0.6);
     ${DAMP}
   }`;
-// rough-faced granite in low courses: every block a little pillow, light above and dark below
+// rough-faced granite in low courses: small blocks of many greys and browns, each a little pillow, light above and dark below
 const ROCK = `
-  { const float ROW = 0.33; float row = floor(hy / ROW), w = 0.52 + 0.34 * hh(vec2(row, 3.0)), uu = hu / w + hh(vec2(row, 9.0)) * 5.0, col = floor(uu);
+  { const float ROW = 0.2; float row = floor(hy / ROW), w = 0.27 + 0.27 * hh(vec2(row, 3.0)), uu = hu / w + hh(vec2(row, 9.0)) * 5.0, col = floor(uu);
     vec2 f = vec2(fract(uu) * w, fract(hy / ROW) * ROW), e = min(f, vec2(w, ROW) - f);
-    float near = 1.0 - smoothstep(0.045, 0.14, hpx), joint = (1.0 - smoothstep(0.014, 0.03 + max(hpx * 1.1, 0.012), min(e.x, e.y))) * near;
+    float near = 1.0 - smoothstep(0.03, 0.1, hpx), joint = (1.0 - smoothstep(0.008, 0.02 + max(hpx * 1.0, 0.008), min(e.x, e.y))) * near;
     float tone = hh(vec2(col, row)), t2 = hh(vec2(col, row) + 7.7);
-    vec3 st = mix(vec3(0.80, 0.79, 0.78), vec3(1.12, 1.08, 1.02), tone); st = mix(st, vec3(1.10, 0.96, 0.80), step(0.78, t2) * 0.6); st = mix(st, vec3(0.74, 0.76, 0.80), step(t2, 0.16) * 0.55);
-    diffuseColor.rgb *= mix(vec3(1.0), st, hwall * (0.3 + 0.7 * near));
-    float pillow = smoothstep(0.0, 1.0, f.y / ROW) - 0.5 + 0.16 * (hn1(hu * 9.0 + row * 3.1) - 0.5);
-    diffuseColor.rgb *= 1.0 + 0.24 * pillow * hwall * near;
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.58, 0.54, 0.52), joint * hwall * 0.75);
-    float s = exp(-max(2.45 - hy, 0.0) * 2.6) * step(hy, 2.45) * smoothstep(0.35, 0.8, hn1(hu * 1.9));
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.66, 0.64, 0.64), s * 0.5);
+    vec3 st = mix(vec3(0.70, 0.69, 0.69), vec3(1.20, 1.14, 1.05), tone); st = mix(st, vec3(1.14, 0.95, 0.76), step(0.76, t2) * 0.7); st = mix(st, vec3(0.64, 0.67, 0.72), step(t2, 0.18) * 0.65);
+    diffuseColor.rgb *= mix(vec3(1.0), st, hwall * (0.25 + 0.75 * near));
+    float pillow = smoothstep(0.0, 1.0, f.y / ROW) - 0.5 + 0.34 * (hh(floor(vec2(hu, hy) * 26.0)) - 0.5);
+    diffuseColor.rgb *= 1.0 + 0.3 * pillow * hwall * near;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.52, 0.49, 0.47), joint * hwall * 0.75);
+    float s = exp(-max(2.45 - hy, 0.0) * 1.9) * step(hy, 2.45) * smoothstep(0.35, 0.8, hn1(hu * 1.9));
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.61, 0.62), s * 0.6);
     ${DAMP}
   }`;
 // random rubble: odd-shaped stones of several granites in pale mortar
@@ -88,6 +89,9 @@ const TILES = `
     diffuseColor.rgb *= 1.0 - 0.34 * near * (1.0 - smoothstep(0.0, 0.3, fract(vHp.y / ROW)));
     diffuseColor.rgb *= 1.0 - 0.16 * near * (1.0 - smoothstep(0.0, 0.16, min(fract(uu), 1.0 - fract(uu))));
   }`;
+const OLD_TILES = TILES + `
+  { float a = hn1(hu * 0.9 + 3.0) * 0.5 + hn1(vHp.y * 1.7 + hu * 0.31) * 0.5, b = hh(vec2(floor(hu / 0.34), floor(vHp.y / 0.13)) + 4.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.12, 0.095), smoothstep(0.42, 0.85, a) * 0.5 + step(0.82, b) * 0.16); }`;
 const TRIM = 'diffuseColor.rgb *= mix(vec3(0.93, 0.92, 0.92), vec3(1.0), smoothstep(0.2, 0.7, hn1((vHp.x + vHp.z) * 1.7)));\n';
 // painted plaster: faint run marks from the top, a little dirt at the foot
 const PAINT = `
@@ -124,7 +128,7 @@ const UPLIGHT = `
 
 // which finish each material gets
 const FINISH = {
-  granite: ASHLAR, granite_dark: ASHLAR, plinth: ASHLAR, stone_a: ASHLAR, stone_b: ASHLAR, dome: ASHLAR,
+  op_tile: OLD_TILES, granite: ASHLAR, granite_dark: ASHLAR, plinth: ASHLAR, stone_a: ASHLAR, stone_b: ASHLAR, dome: ASHLAR,
   rubble: RUBBLE, stone: ROCK, stone_dark: ROCK, tile: TILES, roof: TILES, tile_cap: '', dressed: TRIM,
   lb_roof: 'diffuseColor.rgb *= 0.9 + 0.16 * hn1(vHp.x * 0.6 + hn1(vHp.z * 0.45) * 3.0);\n', jali: JALI, glass: SKYGLASS, win: SKYGLASS, win_lit: SKYGLASS, entrance: SKYGLASS, conc: TRIM,
 };
@@ -184,8 +188,16 @@ export function buildNightLights(root) {
   root.add(g);
   // ---- lamp bodies
   const body = new THREE.MeshLambertMaterial({ color: '#4a4650' });
-  const box = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.26, 0.2), body, FLOODS.length), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.5);
-  FLOODS.forEach(([px, , pz], i) => box.setMatrixAt(i, m.compose(new THREE.Vector3(px, 0.2, pz - 0.15), q, new THREE.Vector3(1, 1, 1)))); box.castShadow = true; box.computeBoundingSphere(); root.add(box);
+  // a floodlight: a concrete pad, a bracket, and a head tipped back so its lens looks up at the building (which is on the +z side)
+  const part = (w, h, d, hex, x, y, z, tip = 0, out = 0) => {
+    const ge = new THREE.BoxGeometry(w, h, d).translate(0, 0, out); if (tip) ge.rotateX(tip); ge.translate(x, y, z);
+    const cc = new THREE.Color(hex), a = new Float32Array(ge.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) cc.toArray(a, i);
+    ge.setAttribute('color', new THREE.BufferAttribute(a, 3)); return ge;
+  };
+  const flood = mergeGeometries([part(0.5, 0.1, 0.36, '#a8a298', 0, 0.05, 0), part(0.04, 0.2, 0.06, '#4a4650', -0.2, 0.18, 0), part(0.04, 0.2, 0.06, '#4a4650', 0.2, 0.18, 0),
+    part(0.36, 0.22, 0.14, '#4a4650', 0, 0.27, 0, -0.65), part(0.3, 0.16, 0.02, '#ffe7b8', 0, 0.27, 0, -0.65, 0.075)]);
+  const box = new THREE.InstancedMesh(flood, new THREE.MeshLambertMaterial({ vertexColors: true }), FLOODS.length);
+  FLOODS.forEach(([px, , pz], i) => box.setMatrixAt(i, m.makeTranslation(px, 0, pz - 0.15))); box.castShadow = true; box.computeBoundingSphere(); root.add(box);
   const spot = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.09, 0.2, 8), body, ups.length);
   ups.forEach(([ux, uz], i) => spot.setMatrixAt(i, m.makeTranslation(ux, 0.14, uz))); spot.computeBoundingSphere(); root.add(spot);
   return () => { const k = NIGHT_U.value; g.visible = k > 0.02; poolMat.opacity = k * 0.5; glowMat.opacity = k * 0.85; };

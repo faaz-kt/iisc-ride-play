@@ -14,6 +14,7 @@ export const input = {
   brake: false,
   resetPressed: false,
   anyKey: false,
+  tap: null,       // [x, y] of a short press that did not move (main.js opens the card of what was tapped)
   car: false,      // follow / rider's-eyes views: the stick works like a car's (up = go, down = back, sideways = steer)
 };
 // dragging to look around: main.js reads these every frame and clears them
@@ -92,6 +93,11 @@ export function setupTouch() {
   canvas.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); else lookMove(e); });
   canvas.addEventListener('pointerup', (e) => { end(e); lookEnd(e); });
   canvas.addEventListener('pointercancel', (e) => { end(e); lookEnd(e); });
+  const presses = new Map();
+  canvas.addEventListener('pointerdown', (e) => { if (e.button === 0) presses.set(e.pointerId, [e.clientX, e.clientY, performance.now()]); });
+  canvas.addEventListener('pointermove', (e) => { const p = presses.get(e.pointerId); if (p && Math.hypot(e.clientX - p[0], e.clientY - p[1]) > 10) presses.delete(e.pointerId); });
+  canvas.addEventListener('pointerup', (e) => { const p = presses.get(e.pointerId); presses.delete(e.pointerId); if (p && performance.now() - p[2] < 350) input.tap = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointercancel', (e) => presses.delete(e.pointerId));
   if (!isTouch) return;
 
   document.body.classList.add('touch');

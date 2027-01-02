@@ -1,9 +1,11 @@
 // Mini-map in the corner (like CODM's): a small round 2D map that turns with the view, the cycle in the middle.
 // Tap it (or press N) for the full map of the whole campus; tap a place there to ride or hover there.
-import { trees } from './art.js?v=270101203357';
-import { buildings, roads, lawns, groundTex, BOUNDARY, BOUNDS } from './data.js?v=270101203357';
-import { centroid } from './kit.js?v=270101203357';
-import { pointInPoly } from './util.js?v=270101203357';
+import { trees } from './art.js?v=270102140909';
+import { buildings, roads, lawns, groundTex, BOUNDARY, BOUNDS } from './data.js?v=270102140909';
+import { centroid } from './kit.js?v=270102140909';
+import { pointInPoly, nearestOnPoly } from './util.js?v=270102140909';
+import { TINY, LONG } from './names.js?v=270102140909';
+import { ALL, findPlaces } from './cards.js?v=270102140909';
 
 const M = 12;                                   // margin round the campus wall, game units
 const MX0 = BOUNDS[0] - M, MZ0 = BOUNDS[1] - M, MX1 = BOUNDS[2] + M, MZ1 = BOUNDS[3] + M;
@@ -67,23 +69,18 @@ function arrow(ctx, x, y, ang, s, fill) {
   ctx.restore();
 }
 
-const SHORT = { 'JRD Tata Memorial Library': 'Library', 'Office of the UG Programme': 'UG office',
-  'Old Physics Building': 'OPB', 'New UG Complex': 'New UG complex', 'Main Building': 'Main Building' };
-const KEYWORDS = /Department|Centre|Center|Auditorium|Chemistry|Physics|Engineering|Biolog|Biochem|Hostel|Mathematics|Laboratory|Lab\b|Guest House|Canteen|Mess|Library|Unit|Sciences|Block/;
-const shortName = (n) => {
-  n = n.replace(/ \(.*\)$/, '');
-  return SHORT[n] || n.replace(/^Department of /, '').replace(/^Centre for /, 'C. ').replace(/^Division of /, '');
-};
-const LANDMARKS = buildings.filter((b) => b.label && (b.kind === 'landmark' || KEYWORDS.test(b.label))).map((b) => {
-  const [x, z] = centroid(b.poly);
-  return { x, z, label: shortName(b.label), main: b.kind === 'landmark' };
+const KEYWORDS = /Department|Centre|Center|Auditorium|Chemistry|Physics|Engineering|Biolog|Biochem|Hostel|Mathematics|Laboratory|Lab\b|Guest House|Canteen|Mess|Library|Unit|Sciences|Block|Bank|Bazaar|Club|Visitors House/;
+const LANDMARKS = buildings.filter((b) => b.label && (b.kind === 'landmark' || b.kind === 'construction' || KEYWORDS.test(b.label))).map((b) => {
+  const [x, z] = centroid(b.poly), plain = b.label.replace(/ \(.*\)$/, '').replace(/^(Department of|Centre for|Division of) /, '');
+  return { key: b.key, x, z, label: LONG[b.key] || plain, tiny: b.key in TINY ? TINY[b.key] : plain, main: b.kind === 'landmark' };
 });
 
 /**
  * view(): { x, z, yaw, heading, exploring } (yaw: the camera's yaw, heading: the cycle's)
  * onGo(x, z, how): how = 'ride' or 'hover'
+ * card: the place card (src/cards.js)
  */
-export function buildMinimap(view, onGo) {
+export function buildMinimap(view, onGo, card) {
   const base = document.createElement('canvas');
   base.width = SW; base.height = SH;
   const bctx = base.getContext('2d');
@@ -132,25 +129,29 @@ export function buildMinimap(view, onGo) {
       const ha = Math.atan2(Math.cos(v.heading), Math.sin(v.heading)) + rot;
       arrow(mctx, c, c, ha, n * 0.075, '#e8473a');
     }
-    // names of the landmarks and departments in view (upright, small)
-    const fsz = Math.max(9, Math.round(n * 0.058));
+    // N sits on the rim, where north is. It and the arrow in the middle keep their own space: no name may cover them.
+    const na = -Math.PI / 2 + rot, nr = c - n * 0.085, nx = c + Math.cos(na) * nr, ny = c + Math.sin(na) * nr;
+    const taken = [[c, c, n * 0.13, n * 0.13], [nx, ny, n * 0.14, n * 0.14]], seen = new Set();   // [x, y, width, height]
+    // names of the places in view (upright): the nearest first, each one whole inside the circle, no name twice
+    const fsz = Math.max(8.5 * dpr, n * 0.052), hgt = fsz * 1.25, rim = c - 3 * dpr, cs = Math.cos(rot), sn = Math.sin(rot), pk = PX * k;
     mctx.font = `700 ${fsz}px "Baloo 2", sans-serif`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
-    const cs = Math.cos(rot), sn = Math.sin(rot), placedM = [];
-    for (const l of LANDMARKS) {
-      const dx = (l.x - v.x) * PX * k, dz = (l.z - v.z) * PX * k;
-      const x = c + dx * cs - dz * sn, y = c + dx * sn + dz * cs;
-      if (Math.hypot(x - c, y - c) > c * 0.78) continue;
-      const w = mctx.measureText(l.label).width + 6;
-      if (placedM.some((p) => Math.abs(p[0] - x) < (p[2] + w) / 2 && Math.abs(p[1] - y) < fsz + 2)) continue;
-      placedM.push([x, y, w]);
-      mctx.fillStyle = 'rgba(35,50,61,.72)'; mctx.beginPath(); mctx.roundRect(x - w / 2, y - fsz * 0.65, w, fsz * 1.3, 4); mctx.fill();
-      mctx.fillStyle = '#fff'; mctx.fillText(l.label, x, y + 1);
+    const inView = LANDMARKS.filter((l) => l.tiny && (l.d = Math.hypot(l.x - v.x, l.z - v.z) * pk) < rim).sort((a, b) => a.d - b.d);
+    for (const l of inView) {
+      if (seen.has(l.tiny)) continue;
+      const dx = (l.x - v.x) * pk, dz = (l.z - v.z) * pk, x0 = c + dx * cs - dz * sn, y0 = c + dx * sn + dz * cs, w = mctx.measureText(l.tiny).width + fsz * 0.7;
+      for (const s of [0, -1, 1]) {   // at its building, or else one line above or below it
+        const y = y0 + s * hgt * 1.1, e = Math.abs(y - c) + hgt / 2, room = e < rim ? Math.sqrt(rim * rim - e * e) - w / 2 : -1;
+        if (room < 0) continue;       // the circle is too narrow here for this name
+        const x = Math.min(Math.max(x0, c - room), c + room);
+        if (Math.abs(x - x0) > w / 2 || taken.some((p) => Math.abs(p[0] - x) < (p[2] + w) / 2 + 1 && Math.abs(p[1] - y) < (p[3] + hgt) / 2 + 1)) continue;
+        seen.add(l.tiny); taken.push([x, y, w, hgt]);
+        mctx.fillStyle = 'rgba(35,50,61,.74)'; mctx.beginPath(); mctx.roundRect(x - w / 2, y - hgt / 2, w, hgt, fsz * 0.4); mctx.fill();
+        mctx.fillStyle = '#fff'; mctx.fillText(l.tiny, x, y + fsz * 0.08);
+        break;
+      }
+      if (taken.length > 9) break;    // enough names for a small map
     }
-    // N on the rim, where north is
-    const na = -Math.PI / 2 + rot, nr = c - n * 0.085;
     mctx.font = `800 ${Math.round(n * 0.1)}px "Baloo 2", sans-serif`;
-    mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
-    const nx = c + Math.cos(na) * nr, ny = c + Math.sin(na) * nr;
     mctx.fillStyle = 'rgba(35,50,61,.75)'; mctx.beginPath(); mctx.arc(nx, ny, n * 0.065, 0, Math.PI * 2); mctx.fill();
     mctx.fillStyle = '#fff'; mctx.fillText('N', nx, ny + n * 0.006);
   }
@@ -158,14 +159,35 @@ export function buildMinimap(view, onGo) {
   // ---- the full map ----
   const full = document.createElement('div');
   full.id = 'fullmap'; full.className = 'hidden';
-  full.innerHTML = `<div class="fm-top"><span class="fm-title">Campus map</span><span class="fm-hint">Tap a place to go there</span>
+  full.innerHTML = `<div class="fm-top"><span class="fm-title">Campus map</span>
+    <div class="fm-find"><input type="search" placeholder="Find a place, or tap the map" aria-label="Find a place" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><div class="fm-list hidden"></div></div>
     <button class="fm-close" aria-label="Close the map">&times;</button></div>
     <canvas></canvas>
-    <div class="fm-go hidden"><button data-go="ride">&#128690; Ride here</button><button data-go="hover">&#128506;&#65039; Hover here</button></div>`;
+    <div class="fm-go hidden"><button data-go="ride">&#128690; Ride here</button><button data-go="hover">&#128506;&#65039; From above</button></div>`;
   document.body.appendChild(full);
   const fc = full.querySelector('canvas'), fctx = fc.getContext('2d');
   const goBox = full.querySelector('.fm-go');
-  let pick = null, open = false;
+  let pick = null, open = false, names = [];   // names: where each name was drawn, so a tap on a name finds its place
+  // ---- the search box: results as you type, Enter takes the first ----
+  const box = full.querySelector('input'), list = full.querySelector('.fm-list');
+  const results = () => {
+    list.replaceChildren(...findPlaces(box.value).map((p) => { const b = document.createElement('button'); b.textContent = p.name; b.addEventListener('click', () => choose(p)); return b; }));
+    if (!list.childElementCount) { const d = document.createElement('div'); d.textContent = 'Nothing found'; list.append(d); }
+    list.classList.remove('hidden'); card.close();
+  };
+  function choose(p) { box.blur(); list.classList.add('hidden'); pick = [p.x, p.z]; goBox.classList.add('hidden'); card.open(p.key); drawFull(); }
+  box.addEventListener('focus', results); box.addEventListener('input', results);
+  for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, (e) => {   // typing here must not ride the cycle or press shortcuts
+    e.stopPropagation(); if (ev === 'keyup') return;
+    if (e.key === 'Enter') { const [p] = findPlaces(box.value); if (p && box.value.trim()) choose(p); }
+    else if (e.key === 'Escape') { box.blur(); list.classList.add('hidden'); }
+  });
+  // a small button on the round map goes straight to the search box
+  const findBtn = document.createElement('button');
+  findBtn.id = 'find'; findBtn.textContent = '\u{1F50D}'; findBtn.title = 'Find a place (F)'; findBtn.setAttribute('aria-label', 'Find a place');
+  document.body.appendChild(findBtn);
+  const openSearch = () => { setOpen(true); box.value = ''; box.focus(); };
+  findBtn.addEventListener('click', openSearch);
 
   function fullLayout() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -185,11 +207,11 @@ export function buildMinimap(view, onGo) {
     fctx.clearRect(0, 0, fc.width, fc.height);
     fctx.drawImage(base, 0, 0, SW, SH, 0, 0, fc.width, fc.height);
     // landmark names
-    const fs = Math.max(10, Math.round(n * 0.022));
+    const fs = Math.max(8 * Math.min(2, window.devicePixelRatio || 1), Math.round(n * 0.022));   // never too small to read
     fctx.font = `700 ${fs}px "Baloo 2", sans-serif`; fctx.textAlign = 'center'; fctx.textBaseline = 'middle';
     // place each name at its building, nudged up or down until it does not overlap one already placed,
     // and kept inside the round map
-    const placed = [], hgt = fs * 1.4;
+    const placed = [], hgt = fs * 1.4, seen = new Set();
     for (const l of [...LANDMARKS].sort((a, b) => (b.main - a.main) || (a.z - b.z))) {
       let [x, y] = fullToCanvas(l.x, l.z);
       const w = fctx.measureText(l.label).width + fs * 0.8;
@@ -197,12 +219,14 @@ export function buildMinimap(view, onGo) {
       y = Math.min(Math.max(y, hgt), fc.height - hgt);
       const hit = (yy) => placed.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 2 && Math.abs(p.y - yy) < hgt + 1);
       for (let k = 1; hit(y) && k < 12; k++) { const t = y + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (hgt + 1); if (!hit(t)) { y = t; break; } }
-      if (!l.main && hit(y)) continue;          // no room: the smaller names give way
-      placed.push({ x, y, w });
+      if (seen.has(l.label) || (!l.main && hit(y))) continue;   // no name twice; no room: the smaller names give way
+      seen.add(l.label);
+      placed.push({ x, y, w, h: hgt, key: l.key });
       fctx.fillStyle = 'rgba(35,50,61,.82)';
       fctx.beginPath(); fctx.roundRect(x - w / 2, y - fs * 0.7, w, fs * 1.4, fs * 0.5); fctx.fill();
       fctx.fillStyle = '#fff'; fctx.fillText(l.label, x, y + fs * 0.05);
     }
+    names = placed;
     const v = view();
     const [x, y] = fullToCanvas(v.x, v.z);
     if (v.exploring) {
@@ -218,7 +242,7 @@ export function buildMinimap(view, onGo) {
     void k;
   }
   function setOpen(on) {
-    open = on; pick = null; goBox.classList.add('hidden');
+    open = on; pick = null; goBox.classList.add('hidden'); list.classList.add('hidden'); box.blur(); card.close();
     full.classList.toggle('hidden', !on);
     document.body.classList.toggle('mapopen', on);
     if (on) { fullLayout(); drawFull(); }
@@ -227,13 +251,24 @@ export function buildMinimap(view, onGo) {
   full.querySelector('.fm-close').addEventListener('click', () => setOpen(false));
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyN') setOpen(!open);
+    else if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && document.body.classList.contains('riding')) { e.preventDefault(); openSearch(); }
     else if (e.code === 'Escape' && open) setOpen(false);
   });
   addEventListener('resize', () => { if (open) { fullLayout(); drawFull(); } });
   fc.addEventListener('pointerdown', (e) => {
     const r = fc.getBoundingClientRect();
     const u = (e.clientX - r.left) / r.width, w = (e.clientY - r.top) / r.height;
-    const x = MX0 + u * (MX1 - MX0), z = MZ0 + w * (MZ1 - MZ0);
+    const x = MX0 + u * (MX1 - MX0), z = MZ0 + w * (MZ1 - MZ0), cu = u * fc.width, cw = w * fc.height;
+    box.blur(); list.classList.add('hidden');
+    // a name, a building, or a building you only just missed: show its card
+    const named = names.find((p) => Math.abs(p.x - cu) < p.w / 2 && Math.abs(p.y - cw) < p.h / 2);
+    let hit = named && ALL.get(named.key), near = 6;
+    if (!hit) for (const p of ALL.values()) {
+      if (!p.b) continue; const d = pointInPoly(x, z, p.b.poly) ? 0 : nearestOnPoly(x, z, p.b.poly)[2];
+      if (d < near) { near = d; hit = p; }
+    }
+    if (hit) { choose(hit); return; }
+    card.close();
     if (!pointInPoly(x, z, BOUNDARY)) return;
     pick = [x, z];
     goBox.classList.remove('hidden');
@@ -248,6 +283,7 @@ export function buildMinimap(view, onGo) {
 
   return {
     update(dt) { if (!open) drawMini(dt); },
+    close() { if (open) setOpen(false); },
     get open() { return open; },
   };
 }

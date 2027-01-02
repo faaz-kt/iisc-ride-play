@@ -1,9 +1,9 @@
 // Fly over the campus as a brahminy kite (the chestnut-and-white bird that circles over Bengaluru).
 // Stick or A/D banks and turns, W / stick up climbs, S / stick down dives, brake (or Space) hangs on the wind.
 import * as THREE from 'three';
-import { mat } from './kit.js?v=270101203357';
-import { pointInPoly, clamp, audioCtx } from './util.js?v=270101203357';
-import { buildings, BOUNDS } from './data.js?v=270101203357';
+import { mat } from './kit.js?v=270102140909';
+import { pointInPoly, clamp, audioCtx } from './util.js?v=270102140909';
+import { buildings, BOUNDS } from './data.js?v=270102140909';
 
 const C = { back: '#a4501f', belly: '#fff6e6', wing: '#b85c25', tip: '#3a2418', beak: '#f2b632', eye: '#1b1b22', leg: '#e8a22e' };
 const smooth = (color) => mat(color, { flatShading: false, roughness: 0.75 });
@@ -57,7 +57,7 @@ export class Bird {
     this.spot.visible = false; scene.add(this.spot);
   }
 
-  enter(x, z, h) { this.pos.set(x, 2.5, z); this.h = h; this.v = 10; this.climb = 0; this.bank = 0; this.lift = 2.2; this.root.visible = this.spot.visible = true; this.sync(0); }
+  enter(x, z, h, y = 2.5) { this.pos.set(x, y, z); this.root.scale.setScalar(1); this.h = h; this.v = 10; this.climb = 0; this.bank = 0; this.lift = y > 5 ? 0 : 2.2; this.root.visible = this.spot.visible = true; this.sync(0); }
   leave() { this.root.visible = this.spot.visible = false; }
   get forward() { return new THREE.Vector2(Math.sin(this.h), Math.cos(this.h)); }
 

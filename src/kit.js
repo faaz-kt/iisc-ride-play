@@ -33,12 +33,13 @@ export function drawBoard(canvas, text, { bg = '#5b3a24', fg = '#ffd23f', size =
   const x = canvas.getContext('2d');
   const w = canvas.width, h = canvas.height;
   x.clearRect(0, 0, w, h);
-  x.fillStyle = bg; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, radius); x.fill();
+  if (bg) { x.fillStyle = bg; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, radius); x.fill(); }   // no bg: only the letters
   if (border) { x.strokeStyle = border; x.lineWidth = 6; x.beginPath(); x.roundRect(10, 10, w - 20, h - 20, Math.max(4, radius - 6)); x.stroke(); }
   x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
-  let s = size;
-  do { x.font = `${weight} ${s}px ${FONT}`; s -= 2; } while (x.measureText(text).width > w - 40 && s > 12);
-  x.fillText(text, w / 2, h / 2 + 4);
+  const lines = text.split('\n'), n = lines.length;   // "\n" in the text starts a new line
+  let s = size;   // the biggest letters that fit, both across and up
+  do { x.font = `${weight} ${s}px ${FONT}`; s -= 2; } while ((lines.some((t) => x.measureText(t).width > w - 40) || s * n * 0.95 > h * 0.9) && s > 12);
+  lines.forEach((t, i) => x.fillText(t, w / 2, h / 2 + s * 0.06 + (i - (n - 1) / 2) * s * 0.92));
 }
 const boards = []; // redrawn once the web font has loaded
 export function textTexture(text, opts = {}) {
@@ -57,7 +58,7 @@ export function signBoard(text, w, h, opts = {}) {
   const ratio = w / h;
   const texW = 1024, texH = Math.max(64, Math.round(texW / ratio));
   const map = textTexture(text, { w: texW, h: texH, ...opts });
-  const mat = new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.8, emissive: '#fff0d4', emissiveMap: map, emissiveIntensity: signGlow });
+  const mat = new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.8, emissive: '#fff0d4', emissiveMap: map, emissiveIntensity: signGlow, alphaTest: opts.bg === null ? 0.3 : 0.02 });
   SIGNS.add(mat);
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
 }
@@ -207,8 +208,10 @@ export function contactShadowMat() {
   if (!aoTex) {
     const c = document.createElement('canvas'); c.width = 4; c.height = 64;
     const x = c.getContext('2d');
-    const gr = x.createLinearGradient(0, 0, 0, 64);
-    gr.addColorStop(0, 'rgba(40,45,30,0.42)'); gr.addColorStop(0.45, 'rgba(40,45,30,0.16)'); gr.addColorStop(1, 'rgba(40,45,30,0)');
+    // pictures are stuck on upside down: the bottom of this one touches the wall, so the dark end starts there.
+    // Nearly black, or at night it would be lighter than the grass around it.
+    const gr = x.createLinearGradient(0, 64, 0, 0);
+    gr.addColorStop(0, 'rgba(6,10,4,0.4)'); gr.addColorStop(0.45, 'rgba(6,10,4,0.15)'); gr.addColorStop(1, 'rgba(6,10,4,0)');
     x.fillStyle = gr; x.fillRect(0, 0, 4, 64);
     aoTex = new THREE.CanvasTexture(c);
   }

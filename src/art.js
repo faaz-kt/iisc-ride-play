@@ -1,9 +1,11 @@
 // The hand-made part of the map. src/data.js is what the survey says; this file is what makes it a picture:
 // where trees are cleared, which special trees stand where, and how the ground is painted.
 // Real places, real species; only the crowding is thinned so the buildings can be seen.
-import { roads, beside, hand } from './waylook.js?v=270101203357';
-import { trees as RAW, treeSpecies, buildings } from './data.js?v=270101203357';
-import { pointInPoly } from './util.js?v=270101203357';
+import { roads, beside, hand } from './waylook.js?v=270102140909';
+import { trees as RAW, treeSpecies, buildings } from './data.js?v=270102140909';
+import { DOORS, doorStrip, stoneStrip } from './doors.js?v=270102140909';
+import { pointInPoly } from './util.js?v=270102140909';
+import { plantings } from './design.js?v=270102140909';
 
 for (const s of ['pine', 'fig', 'bare', 'slim']) if (!treeSpecies.includes(s)) treeSpecies.push(s);
 const S = (name) => treeSpecies.indexOf(name);
@@ -19,6 +21,10 @@ export const CLEAR = [
   [[56.6, -3], [61.4, -3], [60.2, 34.5], [55.8, 34.5]],        // along its front wall
   [[58.4, -45], [69.6, -45], [70, -14.2], [58.4, -14.2]],      // OPB's front garden
   [[-141, -69], [-131, -75.5], [-121, -68.5], [-112, -59], [-121.5, -43.5], [-131, -47.5]],   // round Sarvam, so its doors and shops can be seen
+  [[72, -414.5], [92, -414.5], [92, -402.5], [72, -402.5]],    // in front of the Centre for Neuroscience's terrace
+  ...DOORS.map((d) => doorStrip(d, Math.min(2.6, d.len / 2))),   // the way in to every department and hostel
+  stoneStrip('Supercomputer Education and Research Centre', -1), stoneStrip('Computer Science and Automation', -1),   // name stones on the lawn
+  stoneStrip('Centre for Product Design and Manufacturing (CPDM)', 1),
 ];
 
 // ---- paved yards and drives (src/ways.js lays the bricks and the edging stones). skip: sides without edging
@@ -47,11 +53,11 @@ const PLACED = [
   [65.6, -44.4, 4.8, 'mahogany'], [65.0, -15.0, 4.8, 'copperpod'], [60.55, -26.6, 1.45, 'acacia'],
 ];
 
-// the nearest road edge: how far away, and the direction to move to get further from it
-function nearestEdge(x, z) {
+// the nearest road edge (or footpath edge): how far away, and the direction to move to get further from it
+function nearestEdge(x, z, foot = false) {
   let best = { d: 99, nx: 0, nz: 1, r: null };
   for (const r of roads) {
-    if (r.kind === 'foot' || r.kind === 'highway') continue;
+    if ((r.kind === 'foot') !== foot || r.kind === 'highway') continue;
     for (let i = 0; i < r.pts.length - 1; i++) {
       const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)), ox = x - ax - t * dx, oz = z - az - t * dz, o = Math.hypot(ox, oz), d = o - r.w / 2;
@@ -68,10 +74,16 @@ function offThePath(t) {
   return e.d < room ? [t[0] + e.nx * (room - e.d), t[1] + e.nz * (room - e.d), t[2], t[3]] : t;
 }
 
+// a tree placed by hand that landed on a footpath steps just off it
+function offTheFootpath(t) {
+  const e = nearestEdge(t[0], t[1], true), room = 0.5;
+  return e.d < room ? [t[0] + e.nx * (room - e.d), t[1] + e.nz * (room - e.d), ...t.slice(2)] : t;
+}
+
 // Thinning: a tree stays only if its crown has room beside the ones already kept. Avenue trees go first, because the
 // green tunnels are what IISc is known for; then the biggest crowns.
 function compose() {
-  const out = PLACED.map(([x, z, r, s]) => { const e = nearestEdge(x, z); return e.d < 5.5 && s !== 'pine' && s !== 'bare' ? [x, z, r, S(s), Math.atan2(e.nz, -e.nx)] : [x, z, r, S(s)]; });
+  const out = PLACED.map(offTheFootpath).map(([x, z, r, s]) => { const e = nearestEdge(x, z); return e.d < 5.5 && s !== 'pine' && s !== 'bare' ? [x, z, r, S(s), Math.atan2(e.nz, -e.nx)] : [x, z, r, S(s)]; });
   const cand = RAW.map(offThePath).filter(([x, z]) => !CLEAR.some((c) => pointInPoly(x, z, c)))
     .map((t, i) => {
       const e = nearestEdge(t[0], t[1]), avenue = e.d > 0.3 && e.d < 5.5, h = Math.sin(i * 12.9898) * 43758.5453;
@@ -109,10 +121,12 @@ export const groves = { bushes: [], under: [] };
       if (!pointInPoly(px, pz, zone) || CLEAR.some((c) => pointInPoly(px, pz, c)) || road < 1.2) continue;
       if (R() < 0.75 && wall(px, pz) > 1.2) groves.bushes.push([px + (R() - 0.5) * 2, pz + (R() - 0.5) * 2, 0.5 + R() * 0.6]);
       if (wall(px, pz) < 1.6 + r * 0.45 || local.some((o) => Math.hypot(o[0] - px, o[1] - pz) < (o[2] + r) * 0.52)) continue;
-      const t = [px, pz, r, S(kind)]; trees.push(t); local.push(t);
+      const t = offTheFootpath([px, pz, r, S(kind)]); if (nearestEdge(t[0], t[1], true).d < 0.3) continue;   // no room between two paths
+      trees.push(t); local.push(t);
     }
   }
   groves.bushes = groves.bushes.filter(([x, z]) => nearRoad(x, z) > 1 && wall(x, z) > 1);
+  groves.bushes.push(...plantings());   // shrubs that belong to a building's design
 }
 
 // ---- the young woods: along the inner roads thin trees and undergrowth stand thick right up to the edge (walk video
@@ -167,6 +181,7 @@ export function paintGround(g) {
 // where no grass grows beside each road: its footpaths, hedges and gutters (src/ground.js). [line, width]
 export function bareStrips() {
   const out = [];
+  for (const d of DOORS) if (d.to) out.push([[[d.mid[0], d.mid[1]], [d.mid[0] + d.n[0] * d.to, d.mid[1] + d.n[1] * d.to]], 1.7]);
   for (const r of roads) {
     if (r.kind === 'highway') continue;
     if (r.kind === 'foot') { out.push([r.pts, r.surface === 'dirt' ? r.w * 0.6 : r.w + 0.3]); continue; }

@@ -1,7 +1,7 @@
 // How each road and path really looks: how wide it is, how it is marked and what runs along it. Noted from a walk-through
 // video of the campus (Oct 2025). src/data.js only knows where they go. main.js imports this first, so everything else
 // (traffic, lamps, trees, the map) already works with the real widths.
-import { roads } from './data.js?v=270101203357';
+import { roads } from './data.js?v=270102140909';
 
 export const wayName = (r) => r.name.replace(/'+$/, '').replace(/ \d+$/, '');
 
