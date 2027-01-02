@@ -1,0 +1,24 @@
+ok    a tap on the Main Building opens its card 
+WRONG the cycle still rides with a card open [{'card': 'Main Building', 'x': 115.5, 'z': -64, 'view': 'toy', 'yaw': 3.14, 'pitch': 0.36, 'zoom': 0.48, 'v': 0, 'h': 0, 'map': False, 'above': False, 'photo': False, 'toast': '', 'bird': [133.4400592575945, 27.099136458080654, -23.358942988506087], 'go': True}, {'card': 'Main Building', 'x': 115.5, 'z': -63.96666241164266, 'view': 'toy', 'yaw': 3.14, 'pitch': 0.36, 'zoom': 0.48, 'v': 0.3, 'h': -0.0, 'map': False, 'above': False, 'photo': False, 'toast': '', 'bird': [133.12652555031053, 27.247008158865828, -21.664945362093047], 'go': True}]
+ok    dragging on the right still looks around 
+WRONG the card closes once you have ridden away {'card': 'Main Building', 'x': 115.5, 'z': -112, 'view': 'toy', 'yaw': 3.39, 'pitch': 0.36, 'zoom': 0.48, 'v': 0, 'h': 0, 'map': False, 'above': False, 'photo': False, 'toast': '', 'bird': [132.51925223563137, 27.398848443705475, -19.94747575523423], 'go': True}
+ok    a tap on the ground closes the card 
+WRONG a tap on the statue opens its card {'card': None, 'x': 115.5, 'z': -64, 'view': 'toy', 'yaw': 3.14, 'pitch': 0.36, 'zoom': 0.48, 'v': 0, 'h': 0, 'map': False, 'above': False, 'photo': False, 'toast': '', 'bird': [132.51925223563137, 27.398848443705475, -19.94747575523423], 'go': True}
+ok    the cross closes it 
+ok    a tap on the name in the corner opens the card, with no "Ride here" 
+ok    the search button opens the map with the box ready 
+ok    typing there presses no shortcuts 
+ok    Enter takes the first result 
+ok    "Ride here" goes there and closes the map 
+WRONG you can ride off during the arrival [{'card': None, 'x': -58.67297297297297, 'z': 32.387837837837836, 'view': 'toy', 'yaw': 2.36, 'pitch': 0.36, 'zoom': 0.48, 'v': 0, 'h': -0.04, 'map': False, 'above': False, 'photo': False, 'toast': '', 'bird': [130.7216349091948, 27.664017755335976, -17.04903601363381], 'go': True}, {'card': None, 'x': -58.676798917885456, 'z': 32.39773194589911, 'view': 'toy', 'yaw': 2.36, 'pitch': 0.36, 'zoom': 0.48, 'v': 0.1, 'h': -0.42, 'map': False, 'above': False, 'photo': False, 'toast': '', 'bird': [129.73464886671536, 27.768210939440586, -15.964181093776654], 'go': True}]
+ok    a tap on the full map opens the card of that place 
+ok    "From above" shows it from above 
+WRONG taps work from above too {'card': None, 'x': -58.68594514778599, 'z': 32.4138790398428, 'view': 'toy', 'yaw': 2.36, 'pitch': 0.8, 'zoom': 1.4, 'v': 0.1, 'h': -0.55, 'map': False, 'above': True, 'photo': False, 'toast': '', 'bird': [128.97085380503026, 27.838373301801326, -15.25739238964025], 'go': True}
+ok    and "Ride here" comes back down 
+ok    no cards in photo mode 
+WRONG secret 1: the little Main Building in his hands {'card': None, 'x': 116, 'z': -56, 'view': 'toy', 'yaw': 3.14, 'pitch': 0.36, 'zoom': 0.48, 'v': 0, 'h': 0, 'map': False, 'above': False, 'photo': False, 'toast': '', 'bird': [127.22410846115562, 27.975361402411213, -13.947472410054687], 'go': True}
+ok    secret 2: a tap on the kite lets you fly it 
+WRONG it flies [{'card': None, 'x': 115.5, 'z': -100, 'view': 'bird', 'yaw': 2.19, 'pitch': 0.34, 'zoom': 0.48, 'v': 0, 'h': 0, 'map': False, 'above': False, 'photo': False, 'toast': 'You found the brahminy kite! W A S D to fly, V to land', 'bird': [126.18854311295138, 28.03326336573633, -13.297137372710877], 'go': True}, {'card': None, 'x': 115.5, 'z': -100, 'view': 'bird', 'yaw': 2.19, 'pitch': 0.34, 'zoom': 0.48, 'v': 0, 'h': 0, 'map': False, 'above': False, 'photo': False, 'toast': 'You found the brahminy kite! W A S D to fly, V to land', 'bird': [126.18854311295138, 28.03326336573633, -13.297137372710877], 'go': True}]
+ok    and the view button lands you on a road 
+errors on the page: none
+7 wrong: the cycle still rides with a card open; the card closes once you have ridden away; a tap on the statue opens its card; you can ride off during the arrival; taps work from above too; secret 1: the little Main Building in his hands; it flies

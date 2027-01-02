@@ -1,0 +1,4 @@
+3691 KB [(1243, 'three.module.js'), (191, 'data.js'), (135, 'tree_bare.glb'), (130, 'tree_fig.glb'), (120, 'tree_vase.glb'), (105, 'GLTFLoader.js'), (82, 'tree_rain.glb'), (82, 'ground.webp'), (82, 'ground.webp'), (81, 'tree_rain2.glb'), (78, 'tree_pine.glb'), (78, 'tree_dome.glb'), (76, 'buildings.js'), (60, 'tree_open.glb')]
+{"runs":336,"inside":0,"nan":0,"jump":0,"trapped":[[116,-52,0],[116,-52,1],[116,-52,2],[116,-52,22],[116,-52,23],[95,-55,10],[95,-55,11],[95,-55,12],[95,-55,13],[95,-55,14],[95,-55,17],[95,-55,18]],"nt":24}
+trees 4584 on a way: 0
+

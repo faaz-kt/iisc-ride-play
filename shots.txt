@@ -1,0 +1,27 @@
+made Main Building at 11
+made OPB at 11
+made Library at 11
+made Hoysala House at 11
+made Alumni office at 11
+made Faculty Club at 11
+made Archives pink house at 11
+made BPCL hostel at 11
+made C Block at 11
+made New Boys Hostel at 11
+made IDR Building at 11
+made CeNSE at 11
+made Biological Sciences at 11
+made CSA at 11
+made Mechanical at 11
+made Cycle repair shop at 11
+made Medical Store at 11
+made Juice Centre at 11
+made Main Building at 20
+made Hoysala House at 20
+made Alumni office at 20
+made Faculty Club at 20
+made Archives pink house at 20
+made BPCL hostel at 20
+made C Block at 20
+made CeNSE at 20
+26 pictures; errors: none
