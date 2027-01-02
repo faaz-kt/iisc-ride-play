@@ -65,8 +65,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sky); 
 #reset { position: fixed; right: 34px; bottom: 150px; width: 54px; height: 54px; border-radius: 50%; z-index: 7;
   border: 0; background: var(--card); color: var(--ink); font: 800 26px var(--font); box-shadow: 0 4px 0 rgba(35,50,61,.2); }
 
-#credit { position: fixed; right: 8px; bottom: 4px; font-size: 11px; color: rgba(35,50,61,.6); z-index: 4; pointer-events: none; font-family: system-ui, sans-serif; }
-.touch #credit { right: auto; left: 50%; transform: translateX(-50%); }
+#credit { position: fixed; right: 6px; bottom: 4px; font: 11px/1.45 system-ui, sans-serif; color: #33434e; background: rgba(255,253,247,.78); padding: 1px 7px; border-radius: 7px; white-space: nowrap;
+  z-index: 4; pointer-events: none; }   /* on a light plate, so it can be read at night too */
+.touch #credit { right: auto; left: 50%; transform: translateX(-50%); font-size: 10px; }
 @media (prefers-reduced-motion: reduce) { #near { animation: none; } }
 #bell { position: fixed; right: 18px; top: 14px; width: 50px; height: 50px; border-radius: 50%; z-index: 7; border: 0;
   background: #ffd23f; font-size: 24px; box-shadow: 0 4px 0 #c9a21f; cursor: pointer; }
@@ -182,3 +183,41 @@ body:not(.riding) #mode, body:not(.riding) #daynight, body:not(.riding) #sound, 
 #fly { display: none; }
 
 body:not(.riding) #credit { visibility: hidden; }   /* the map credit shows as soon as you ride */
+
+/* place cards (src/cards.js): under the title on a computer, beside or below the small map on a phone, at the bottom of the full map */
+#near.more { position: relative; pointer-events: auto; cursor: pointer; padding-right: 34px; }
+#near.more::after { content: 'i'; position: absolute; right: 9px; top: 6px; width: 17px; height: 17px; border-radius: 50%; background: var(--teal); color: #fff; font: 800 13px/17px var(--font); text-align: center; }
+.carded:not(.mapopen) #near { display: none; }
+#card { position: fixed; left: 14px; top: 46px; width: min(350px, calc(100vw - 28px)); max-height: calc(100vh - 130px); overflow: auto; z-index: 8; background: var(--card); color: var(--ink);
+  border-radius: 16px; padding: 10px 16px 14px; box-shadow: 0 4px 0 rgba(35,50,61,.16), 0 10px 28px rgba(35,50,61,.22); touch-action: pan-y; animation: cardin .22s ease-out; }
+@keyframes cardin { from { transform: translateY(8px); opacity: 0; } }
+#card h2 { margin: 0 34px 2px 0; font-size: 19px; line-height: 1.2; font-weight: 800; }
+#card p { margin: 6px 0 0; font-size: 14.5px; line-height: 1.4; font-weight: 500; }
+#card .c-line { font-weight: 700; }
+#card .c-fact { padding-left: 10px; border-left: 3px solid var(--accent); }
+#card .c-hours { font-size: 13.5px; }
+#card .c-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+#card a { color: #157260; font-weight: 700; font-size: 14px; text-underline-offset: 2px; }
+#card .c-x { position: absolute; right: 8px; top: 8px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(35,50,61,.08); color: var(--ink); font: 800 21px/1 var(--font); cursor: pointer; }
+#card .c-go { display: flex; gap: 8px; margin-top: 12px; }
+#card .c-go button { flex: 1; height: 42px; border: 0; border-radius: 21px; background: #e9ecea; color: var(--ink); font: 700 15.5px var(--font); cursor: pointer; white-space: nowrap; }
+#card .c-go button:first-child { background: var(--accent); color: #fff; }
+.touch #card { left: 182px; top: 10px; width: min(330px, calc(100vw - 390px)); max-height: calc(100vh - 20px); }
+@media (max-height: 420px) { .touch #card { left: 156px; } }
+@media (max-width: 560px) { .touch #card { left: 12px; top: 138px; width: calc(100vw - 24px); max-height: 42vh; } }   /* upright phone: the stick and the brake stay free below it */
+.mapopen #card { left: 50%; top: auto; bottom: 14px; transform: translateX(-50%); width: min(430px, calc(100vw - 24px)); max-height: 46vh; z-index: 12; animation: none; }
+@media (orientation: landscape) and (max-height: 500px) { .mapopen #card { left: auto; right: 12px; top: 64px; bottom: 12px; transform: none; width: min(300px, 34vw); max-height: none; } }
+/* finding a place: the button on the round map and the box in the full map */
+#find { position: fixed; right: 14px; top: 306px; width: 44px; height: 44px; border-radius: 50%; border: 0; z-index: 7; background: var(--card); font-size: 19px; cursor: pointer; box-shadow: 0 3px 0 rgba(35,50,61,.22); }
+.touch #find { right: auto; left: 134px; top: 128px; }
+@media (max-height: 420px) { .touch #find { left: 112px; top: 106px; } }
+@media (max-width: 560px) { .touch #find { left: 94px; top: 92px; } }
+#fullmap .fm-find { position: relative; flex: 1; max-width: 420px; margin-left: auto; }
+#fullmap .fm-find input { width: 100%; height: 40px; border: 0; border-radius: 20px; padding: 0 16px; background: #fff; color: var(--ink); font: 600 16px var(--font); outline-offset: 2px; user-select: text; -webkit-user-select: text; touch-action: manipulation; }
+#fullmap .fm-list { position: absolute; left: 0; right: 0; top: 46px; z-index: 2; max-height: min(330px, calc(100vh - 80px)); overflow: auto; touch-action: pan-y; background: #fff; color: var(--ink); border-radius: 14px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+#fullmap .fm-list button, #fullmap .fm-list div { display: block; width: 100%; min-height: 42px; padding: 6px 12px; border: 0; border-radius: 10px; background: none; color: inherit; font: 600 15.5px/1.25 var(--font); text-align: left; cursor: pointer; }
+#fullmap .fm-list button:hover, #fullmap .fm-list button:focus-visible { background: #eef3ef; }
+@media (max-width: 560px) { #fullmap .fm-title { display: none; } }
+@media (orientation: landscape) and (max-height: 500px) { #fullmap .fm-find { width: min(250px, 30vw); flex: none; margin: 0; } }
+.photo #card, .photo #find, body:not(.riding) #card, body:not(.riding) #find { visibility: hidden; }
+.mapopen #find { visibility: hidden; }

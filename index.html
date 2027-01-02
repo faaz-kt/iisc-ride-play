@@ -4,11 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>IISc Ride</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffc94d'/%3E%3Cg fill='none' stroke='%2323323d' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='17' cy='41' r='10'/%3E%3Ccircle cx='47' cy='41' r='10'/%3E%3Cpath stroke='%23c5302c' d='M17 41l10-18h15l5 18M27 23l6 18h-16M33 41l9-18M24 18h7M42 23l-2-6h6'/%3E%3C/g%3E%3C/svg%3E" />
   <meta name="claude:search" content="A 3D toy model of a university campus that you ride around on a bicycle, in the style of Bruno Simon's portfolio site. Steer with arrow keys or a touch joystick, knock over cones and letters, and ride up to buildings to read their names. Includes a minimap, day and night, and an explore mode with people and shuttles." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=270101203357" />
+  <link rel="stylesheet" href="style.css?v=270102140909" />
   <script type="importmap">
     {
       "imports": {
@@ -31,9 +32,9 @@
       <div id="load"><div id="load-fill"><span class="wheel"></span></div></div>
       <p id="intro-status">Loading the campus...</p>
       <button id="start" disabled>Start riding</button>
-      <p class="keys keys-desktop"><b>W A S D</b> to ride &middot; <b>drag on the right</b> to look around &middot; <b>V</b> to change the view &middot; <b>N</b> for the full map</p>
-      <p class="keys keys-touch"><b>Left side</b> to ride &middot; <b>right side</b> to look around &middot; tap the small map to travel</p>
-      <p id="version">Updated 1 Jan 2027, 8:33 pm</p>
+      <p class="keys keys-desktop"><b>W A S D</b> to ride &middot; <b>drag on the right</b> to look around &middot; <b>V</b> to change the view &middot; <b>F</b> to find a place &middot; <b>N</b> for the map &middot; click a building to read about it</p>
+      <p class="keys keys-touch"><b>Left side</b> to ride &middot; <b>right side</b> to look around &middot; tap a building to read about it &middot; tap the small map to travel</p>
+      <p id="version">Updated 2 Jan 2027, 2:09 pm</p>
     </footer>
   </div>
 
@@ -74,7 +75,7 @@
     window.addEventListener('error', function (e) { showLoadError((e.message || 'error') + (e.filename ? ' (' + e.filename.split('/').pop() + ' line ' + e.lineno + ')' : '')); });
     window.addEventListener('unhandledrejection', function (e) { showLoadError(String(e.reason)); });
   </script>
-  <script type="module" src="src/main.js?v=270101203357"></script>
+  <script type="module" src="src/main.js?v=270102140909"></script>
   <script>
     // If the game's code can't load (opened as a plain file), say so instead of hanging.
     // (three.js is now in lib/three, so no internet is needed.)
