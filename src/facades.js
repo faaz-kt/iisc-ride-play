@@ -2,11 +2,11 @@
 // sunshade and sill, each floor its band, and the fins, plinths and entrance porches stand out from the wall, so they catch
 // the light and throw shadows. All of it is plain blocks in one draw call, made when you first come near a building.
 import * as THREE from 'three';
-import { edgeNormal, area } from './kit.js?v=270102140909';
-import { seeThrough } from './foliage.js?v=270102140909';
-import { Near } from './near.js?v=270102140909';
-import { isTouch } from './controls.js?v=270102140909';
-import { porchOf } from './doors.js?v=270102140909';
+import { edgeNormal, area } from './kit.js?v=270102215313';
+import { seeThrough } from './foliage.js?v=270102215313';
+import { Near } from './near.js?v=270102215313';
+import { isTouch } from './controls.js?v=270102215313';
+import { porchOf } from './doors.js?v=270102215313';
 
 // What stands out on each wall style. win: the painted window [x, y, w, h] in the 128 px picture of one floor (2 units wide;
 // 256 px = 4 units for the double ones). hood / sill: [colour, how far out, thickness, extra width], band: along every floor

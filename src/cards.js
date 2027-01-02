@@ -1,10 +1,10 @@
 // Place cards: what a place is, one fact, its opening hours and up to two official links. A card opens from a tap on a building
 // or its floating name, from the box at the top of the screen, from the search box, or from a place picked on the full map.
 // The texts are in src/places.js. Every one of them was checked against its source (see tools/make_places.py).
-import { buildings, lawns, points } from './data.js?v=270102140909';
-import { centroid } from './kit.js?v=270102140909';
-import { PLACES } from './places.js?v=270102140909';
-import { TINY, LONG, WORDS } from './names.js?v=270102140909';
+import { buildings, lawns, points } from './data.js?v=270102215313';
+import { centroid } from './kit.js?v=270102215313';
+import { PLACES } from './places.js?v=270102215313';
+import { TINY, LONG, WORDS } from './names.js?v=270102215313';
 
 // every place that has a name: key -> { key, name, x, z, b (its building, if it is one) }
 export const ALL = new Map();

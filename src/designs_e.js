@@ -103,21 +103,6 @@ export const DESIGNS_E = {
     },
   },
 
-  // Faculty Club: long low courses of buff stone with thin dark lines, a deep flat porch, and the real dark blue board along its edge
-  'Faculty Club': {
-    plants: () => [[3.4, 0.9, 0.4], [4.4, 1, 0.5], [-3.5, 0.9, 0.42], [-4.6, 0.85, 0.36], [6, 0.85, 0.4], [-6.4, 0.9, 0.44]],
-    build(k) {
-      const buff = '#c3b28f', line = '#5d3d2e', H = k.H, W = 5.4, D = 2.2, Y = 1.5;
-      k.skin('ashlar', buff);
-      k.around(() => { k.box(-k.h, k.h, 0.34, 0.4, 0, 0.03, line); k.box(-k.h, k.h, H - 0.24, H + 0.06, 0, 0.3, '#e6dfcf'); const out = (s) => k.isFront && Math.abs(s) < W / 2 + 0.7; for (const s of k.bays(2.7).mids) for (const [y, h] of [[0.6, 0.75], [1.95, 0.6]]) if (!out(s)) k.window(s, y, 1.8, h, { frame: '#5f4a3a', nx: 4, glass: '#2e373a', hood: ['#e6dfcf', 0.36, 0.07, 0.1] }); });
-      k.box(-W / 2, W / 2, Y, Y + 0.44, 0, D, '#ebe5d6'); k.box(-W / 2, -W / 2 + 0.3, 0, Y, 0, D, buff, 'ashlar'); k.box(W / 2 - 0.3, W / 2, 0, Y, 0, 0.9, buff, 'ashlar');
-      for (const [a, b, o] of [[-W / 2, -W / 2 + 0.3, D + 0.012], [W / 2 - 0.3, W / 2, 0.912]]) k.box(a, b, Y - 0.12, Y - 0.06, 0, o, line);
-      k.letters('THE  FACULTY  CLUB', -0.5, Y + 0.22, 4, 0.32, D + 0.014, '#f3f5f9', { bg: '#232c66' }); k.box(1.52, 2.5, Y + 0.06, Y + 0.38, D, D + 0.014, '#46a3da');
-      k.box(-W / 2 + 0.35, W / 2 - 0.35, 0.1, Y, 0, 0.03, '#a8987a', 'ashlar'); k.window(0.3, 0.12, 1.8, 1.2, { frame: '#3b3630', nx: 3, fw: 0.06, glass: '#232a2d', o: 0.045 }); k.letters('FACULTY CLUB', -1.55, 0.95, 0.62, 0.2, 0.045, '#f3f5f9', { bg: '#2b4f9c' });
-      k.box(-W / 2, W / 2, 0, 0.1, 0, D + 0.1, '#b0a590', 'slabs');
-    },
-  },
-
   // Central Purchase and Stores, beside OPB: one long low stone house with green doors and green shutters under a pinkish-red tiled roof
   'bldg 84,276': {
     plants: () => [[-4.5, 0.6, 0.3], [5.3, 0.6, 0.34], [-12, 0.6, 0.36], [11, 0.6, 0.3]],

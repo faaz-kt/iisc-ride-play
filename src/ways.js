@@ -4,16 +4,16 @@
 // The flat surfaces are simple strips and the bricks, joints and dry leaves are drawn in the shader, so they cost very
 // little and never look blurred. Anything solid (edging stones, hedges, posts) is only drawn near you.
 import * as THREE from 'three';
-import { roads, hand } from './waylook.js?v=270102140909';
-import { FORECOURT, PAVED, groves } from './art.js?v=270102140909';
-import { pointInPoly } from './util.js?v=270102140909';
-import { leafMaterial } from './foliage.js?v=270102140909';
-import { puff } from './greens.js?v=270102140909';
-import { NIGHT } from './buildings.js?v=270102140909';
-import { DOORS } from './doors.js?v=270102140909';
-import { DESIGN } from './design.js?v=270102140909';
-import { Near, stoneGeo } from './near.js?v=270102140909';
-import { isTouch } from './controls.js?v=270102140909';
+import { roads, hand } from './waylook.js?v=270102215313';
+import { FORECOURT, PAVED, groves } from './art.js?v=270102215313';
+import { pointInPoly } from './util.js?v=270102215313';
+import { leafMaterial } from './foliage.js?v=270102215313';
+import { puff } from './greens.js?v=270102215313';
+import { NIGHT } from './buildings.js?v=270102215313';
+import { DOORS } from './doors.js?v=270102215313';
+import { DESIGN } from './design.js?v=270102215313';
+import { Near, stoneGeo } from './near.js?v=270102215313';
+import { isTouch } from './controls.js?v=270102215313';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function rnd(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
@@ -273,10 +273,11 @@ export function buildWays(root, wind) {
   }
   // the way in to every department and hostel: a brick path from the road to the porch
   for (const d of DOORS) {
-    if (!d.to || (DESIGN[d.b.key] && DESIGN[d.b.key].walk)) continue; const L = d.to - d.from + 0.3, m = (d.to + 0.3 + d.from) / 2, [nx, nz] = d.n, ux = nz, uz = -nx;
-    if (L > 0.6) flat('pavers').rect(d.mid[0] + nx * m, d.mid[1] + nz * m, nx, nz, L, 1.35, 0.0265);
-    for (const s of [-1, 1]) for (let o = d.from + 0.25; o < d.to - 0.15; o += 0.5) { const x = d.mid[0] + nx * o + ux * s * 0.73, z = d.mid[1] + nz * o + uz * s * 0.73; if (!blocked(x, z, null, 0.05, true, true)) stones.push([x, 0, z, turn(nx, nz) + (R() - 0.5) * 0.05, 0.47, 0.085 + R() * 0.02, 0.1, EDGE[Math.floor(R() * 4)]]); }
-    for (const s of [-1, 1]) colliders.push({ x: d.mid[0] + nx * 1.2 + ux * s * (Math.min(4.4, d.len * 0.55) / 2 - 0.16), z: d.mid[1] + nz * 1.2 + uz * s * (Math.min(4.4, d.len * 0.55) / 2 - 0.16), r: 0.12 });
+    const q = DESIGN[d.b.key] || {}; if (q.posts) for (const [s, o, r] of q.posts) colliders.push({ x: d.mid[0] + d.n[1] * s + d.n[0] * o, z: d.mid[1] - d.n[0] * s + d.n[1] * o, r });
+    if (!d.to || q.walk) continue; const L = d.to - d.from + 0.3, m = (d.to + 0.3 + d.from) / 2, [nx, nz] = d.n, ux = nz, uz = -nx;
+    if (L > 0.6) flat('pavers').rect(d.at[0] + nx * m, d.at[1] + nz * m, nx, nz, L, 1.35, 0.0265);
+    for (const s of [-1, 1]) for (let o = d.from + 0.25; o < d.to - 0.15; o += 0.5) { const x = d.at[0] + nx * o + ux * s * 0.73, z = d.at[1] + nz * o + uz * s * 0.73; if (!blocked(x, z, null, 0.05, true, true)) stones.push([x, 0, z, turn(nx, nz) + (R() - 0.5) * 0.05, 0.47, 0.085 + R() * 0.02, 0.1, EDGE[Math.floor(R() * 4)]]); }
+    if (!q.posts) for (const s of [-1, 1]) colliders.push({ x: d.mid[0] + nx * 1.2 + ux * s * (Math.min(4.4, d.len * 0.55) / 2 - 0.16), z: d.mid[1] + nz * 1.2 + uz * s * (Math.min(4.4, d.len * 0.55) / 2 - 0.16), r: 0.12 });
   }
   // the raised crossing on Gulmohar Marg, near Parkia Path
   { const r = WAYS.find((w) => w.name === 'Gulmohar Marg'), F = frames(densify(r.pts)), f = F.reduce((a, b) => (Math.abs(b.z + 123) < Math.abs(a.z + 123) ? b : a)), dx = f.nz, dz = -f.nx;

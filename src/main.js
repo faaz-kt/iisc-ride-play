@@ -1,26 +1,26 @@
 // IISc Ride: entry point. Sets up the renderer, camera, light, world and cycle, then runs the game loop.
-import './waylook.js?v=270102140909';   // the real widths of the roads, before anything uses them
+import './waylook.js?v=270102215313';   // the real widths of the roads, before anything uses them
 import * as THREE from 'three';
-import { buildWorld, SUN_OFFSET } from './world.js?v=270102140909';
-import { buildKnockables } from './knock.js?v=270102140909';
-import { buildFx } from './fx.js?v=270102140909';
-import { LEAF } from './foliage.js?v=270102140909';
-import { NIGHT } from './buildings.js?v=270102140909';
-import { Cycle } from './cycle.js?v=270102140909';
-import { Bird } from './bird.js?v=270102140909';
-import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=270102140909';
-import { g, roads, buildings, points, BOUNDS } from './data.js?v=270102140909';
-import { trees } from './art.js?v=270102140909';
-import { doorOf } from './doors.js?v=270102140909';
-import { buildCard, ALL } from './cards.js?v=270102140909';
-import { PLACES } from './places.js?v=270102140909';
-import { centroid } from './kit.js?v=270102140909';
-import { buildMinimap } from './minimap.js?v=270102140909';
-import { buildTraffic } from './traffic.js?v=270102140909';
-import { buildLife } from './life.js?v=270102140909';
-import { buildDayNight } from './daynight.js?v=270102140909';
-import { buildSound } from './sound.js?v=270102140909';
-import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=270102140909';
+import { buildWorld, SUN_OFFSET } from './world.js?v=270102215313';
+import { buildKnockables } from './knock.js?v=270102215313';
+import { buildFx } from './fx.js?v=270102215313';
+import { LEAF } from './foliage.js?v=270102215313';
+import { NIGHT } from './buildings.js?v=270102215313';
+import { Cycle } from './cycle.js?v=270102215313';
+import { Bird } from './bird.js?v=270102215313';
+import { input, look, readInput, setupTouch, isTouch } from './controls.js?v=270102215313';
+import { g, roads, buildings, points, BOUNDS } from './data.js?v=270102215313';
+import { trees } from './art.js?v=270102215313';
+import { doorOf } from './doors.js?v=270102215313';
+import { buildCard, ALL } from './cards.js?v=270102215313';
+import { PLACES } from './places.js?v=270102215313';
+import { centroid } from './kit.js?v=270102215313';
+import { buildMinimap } from './minimap.js?v=270102215313';
+import { buildTraffic } from './traffic.js?v=270102215313';
+import { buildLife } from './life.js?v=270102215313';
+import { buildDayNight } from './daynight.js?v=270102215313';
+import { buildSound } from './sound.js?v=270102215313';
+import { pointInPoly, nearestOnPoly, audioCtx } from './util.js?v=270102215313';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -285,7 +285,7 @@ function updateOcclusion() {
   const hits = exploring || view === 'eyes' ? [] : ray.intersectObject(world.buildingsGroup, true); // nothing to see through when hovering
   const now = new Set(hits.map((h) => topPiece(h.object)));
   for (const piece of faded) if (!now.has(piece)) for (const o of meshesOf(piece)) if (o.userData.solid) unfadeMesh(o);
-  for (const piece of now) if (!faded.has(piece)) for (const o of meshesOf(piece)) if (!o.userData.solid) fadeMesh(o);
+  for (const piece of now) for (const o of meshesOf(piece)) if (!o.userData.solid) fadeMesh(o);   // every time: it may have got new parts since
   world.hideBlocks([...now].map((p) => p.name));   // its sunshades, sills and porch are left out while you look through it
   faded = now;
 }
@@ -479,7 +479,7 @@ function goTo(p, how = 'ride') {
   if (how === 'hover') { setExplore(true); flyPoint.set(p.x, 0, p.z); return; }
   if (flying()) setView(lastRide, false);
   if (exploring) { flyPoint.set(p.x, 0, p.z); setExplore(false); }
-  const [x, z, turn] = standAt(p), d = doorOf.get(p.key), face = d ? d.mid : [p.x, p.z], h = turn ?? Math.atan2(face[0] - x, face[1] - z);
+  const [x, z, turn] = standAt(p), d = doorOf.get(p.key), face = d ? d.at : [p.x, p.z], h = turn ?? Math.atan2(face[0] - x, face[1] - z);
   cycle.reset(x, z, h); camTarget.set(x, 1, z); lookIdle = 0;
   camYaw = camYawTarget = view === 'toy' ? clearYaw(x, z, h) : h + Math.PI;
   widePicture(p, x, z);
@@ -488,9 +488,9 @@ function goTo(p, how = 'ride') {
 // Where that road is far off, on a free spot of the path or grass a few metres from the wall
 function standAt(p) {
   if (STAND[p.key]) return STAND[p.key];
-  const d = doorOf.get(p.key), out = d && (d.to || 6), road = nearestRoadSpot(...(d ? [d.mid[0] + d.n[0] * out, d.mid[1] + d.n[1] * out] : [p.x, p.z])).slice(0, 2);
+  const d = doorOf.get(p.key), out = d && (d.to || 6), road = nearestRoadSpot(...(d ? [d.at[0] + d.n[0] * out, d.at[1] + d.n[1] * out] : [p.x, p.z])).slice(0, 2);
   if (!p.b) return road;
-  const wall = d ? d.mid : nearestOnPoly(road[0], road[1], p.b.poly), gap = Math.hypot(road[0] - wall[0], road[1] - wall[1]);
+  const wall = d ? d.at : nearestOnPoly(road[0], road[1], p.b.poly), gap = Math.hypot(road[0] - wall[0], road[1] - wall[1]);
   if (gap < 12) return road;
   const n = d ? d.n : [(road[0] - wall[0]) / gap, (road[1] - wall[1]) / gap];
   for (const k of [9, 8, 10, 7, 11, 12, 13]) { const x = wall[0] + n[0] * k, z = wall[1] + n[1] * k; if (!blocked(x, z)) return [x, z]; }

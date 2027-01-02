@@ -3,17 +3,17 @@
 // sheets), and hand-made extras for the landmarks (Main Building tower, Library glass front, signs...).
 // The New UG Complex is a building site: blue sheet barriers all round and tower cranes.
 import * as THREE from 'three';
-import { loadModel } from './models.js?v=270102140909';
+import { loadModel } from './models.js?v=270102215313';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   mat, flatMat, shadowed, box, cyl, signBoard, area, perimeter, centroid, offsetPoly, faceToward, groupOnFace,
   wallsGeo, capGeo, slopeGeo,
-} from './kit.js?v=270102140909';
-import { points, g as g2, roads as _roads } from './data.js?v=270102140909';
-import { pointInPoly } from './util.js?v=270102140909';
-import { isTouch } from './controls.js?v=270102140909';
-import { frontDir, doorOf, porchOf } from './doors.js?v=270102140909';
-import { DESIGN, DARK, Kit } from './design.js?v=270102140909';
+} from './kit.js?v=270102215313';
+import { points, g as g2, roads as _roads } from './data.js?v=270102215313';
+import { pointInPoly } from './util.js?v=270102215313';
+import { isTouch } from './controls.js?v=270102215313';
+import { frontDir, doorOf, porchOf } from './doors.js?v=270102215313';
+import { DESIGN, DARK, Kit } from './design.js?v=270102215313';
 
 // ---------------------------------------------------------------- wall textures
 // Each texture is one "bay": 2 units wide (one window) and one floor tall, or two floors for the
@@ -294,11 +294,11 @@ function wallMat(style) {
         { float u = vWp.x + vWp.z, run = smoothstep(0.52, 0.86, wn(vec2(u * 2.3, 3.0))) * (0.35 + 0.65 * fract(vMapUv.y));
           diffuseColor.rgb *= 1.0 - 0.13 * run; diffuseColor.rgb *= 0.95 + 0.1 * wn(vec2(u * 0.55, vWp.y * 0.7));
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.74, 0.70, 0.62), smoothstep(0.95, 0.15, vWp.y) * (0.35 + 0.4 * wn(vec2(u * 1.7, 9.0)))); }`)
-        // about half the rooms have a light on: some bright, some dim, a third of them with white tube lights
+        // about half the rooms have a light on: some bright, some dim, four out of five with cold white tube lights
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { vec2 room = vec2(floor(vMapUv.x * vNight.z + 0.001) + floor(vNight.x + 0.5) * 3.0, floor(vWp.y / vNight.y + 0.001));
           float on = step(wh(room + 0.5), 0.48), how = wh(room + 91.5);
-          totalEmissiveRadiance *= mix(0.04, mix(0.5, 1.1, how), on) * mix(vec3(1.0), vec3(0.74, 1.2, 3.3), step(0.66, fract(how * 7.3))); }`);
+          totalEmissiveRadiance *= mix(0.04, mix(0.5, 1.1, how), on) * mix(vec3(1.0), vec3(0.72, 1.5, 5.4), step(0.2, fract(how * 7.3))); }`);
     };
     wm.customProgramCacheKey = () => 'wall';
     wallMats.set(style, wm);
@@ -344,6 +344,7 @@ const TANKS = new Set(['Girls hostel', 'New Boys Hostel', 'BPCL hostel', 'Rohini
 
 // No hand-set roof: a red-orange roof on the aerial view is Mangalore tiles (sloped), anything else a flat
 // concrete terrace. Very big footprints stay flat (on campus those are terraces even when painted red).
+const roofOf = (b) => (DESIGN[b.key] && DESIGN[b.key].roof) || ROOF[b.key] || autoRoof(b);
 function autoRoof(b) {
   if (!b.roof || b.kind === 'construction') return ['flat', 0];
   _rc.set(b.roof).getHSL(_hsl, THREE.SRGBColorSpace);
@@ -359,7 +360,7 @@ function autoRoof(b) {
 const _rc = new THREE.Color(), _hsl = {}, CLAY = new THREE.Color('#b9593c');
 function roofTone(b) {
   _rc.set(b.roof).getHSL(_hsl, THREE.SRGBColorSpace);
-  if ((ROOF[b.key] || autoRoof(b))[0] === 'tile') return '#' + _rc.set(b.roof).lerp(CLAY, 0.5).getHexString();
+  if (roofOf(b)[0] === 'tile') return '#' + _rc.set(b.roof).lerp(CLAY, 0.5).getHexString();
   _rc.set(b.roof).getHSL(_hsl, THREE.SRGBColorSpace);
   const red = _hsl.h < 0.075 || _hsl.h > 0.95;
   const l = THREE.MathUtils.clamp(_hsl.l * (red ? 1.04 : 1.12) + (red ? 0.03 : 0.07), 0.34, 0.88), sat = THREE.MathUtils.clamp(_hsl.s * 1.2, 0, 0.62);
@@ -378,8 +379,8 @@ function makeBuilding(b) {
   lightSwitches(wg, b.key, h / floors, tileW);
   grp.add(shadowed(new THREE.Mesh(wg, wm))); grp.children[0].userData.part = 'wall';
 
-  const [roofKind, rise, roofColor0, maxInset] = ROOF[b.key] || autoRoof(b);
-  const roofColor = b.roof ? roofTone(b) : roofColor0;   // the colour seen on the aerial view, if any
+  const [roofKind, rise, roofColor0, maxInset] = roofOf(b), own = DESIGN[b.key] && DESIGN[b.key].roof;
+  const roofColor = own && own[2] ? own[2] : b.roof ? roofTone(b) : roofColor0;   // the colour seen on the aerial view, if any
   const trim = TRIM[style] || TRIM[b.style] || '#e3dccb';
   if (roofKind === 'flat') {
     // parapet: a slightly wider band at the top (gives the toy a soft bevelled edge), then the roof slab inside it
@@ -400,7 +401,7 @@ function makeBuilding(b) {
     grp.add(shadowed(new THREE.Mesh(capGeo(top, h + rise), mat(shade(color, 0.93)))));
   }
   const extra = EXTRAS[b.key];
-  if (extra) extra(grp, b);
+  if (extra && !(MODEL_OF[b.key] && DESIGN[b.key])) extra(grp, b);
   return grp;
 }
 
@@ -577,14 +578,6 @@ const EXTRAS = {
     g.add(box(W, 0.1, 0.08, '#d8cfa4', 0, R - 0.02, D + 0.6), box(0.1, 1.05, 0.08, '#d8cfa4', 0, R, D + 0.6));               // the truss in the gable
     grp.add(g);
   },
-  // Centre for Earth Sciences: free-standing green-marble name stone with brass letters by the path (photo)
-  'Centre for Earth Sciences'(grp, b) {
-    const f = faceToward(b.poly, ...frontDir(b.poly));
-    const g = groupOnFace(f, 0, 0);
-    g.add(box(2.6, 1.3, 0.35, '#e6e1d6', 0, 0, 2.6), box(2.2, 1.0, 0.1, '#2f5a46', 0, 0.12, 2.8));
-    g.add(sign('CENTRE FOR EARTH SCIENCES', 2.0, 0.6, { bg: '#2f5a46', fg: '#c9a14a', size: 64 }, 0.62, 2.86));
-    g.scale.setScalar(0.5); g.position.x += f.n[0] * 1.4; g.position.z += f.n[1] * 1.4; grp.add(g);   // real size
-  },
   // Chemical Sciences: rows of white fume-hood stacks on the roof (Google Maps photo)
   'A V Rama Rao Auditorium'(grp, b) {
     const [cx, cz] = centroid(b.poly);
@@ -593,18 +586,6 @@ const EXTRAS = {
       const px = cx + (x - cx) * 0.62, pz = cz + (z - cz) * 0.62;
       grp.add(cyl(0.32, 0.38, 1.6, '#eef0ee', 10, px, b.h, pz), cyl(0.5, 0.36, 0.35, '#dfe3e2', 10, px, b.h + 1.6, pz));
     });
-  },
-  // CeNSE: white tensile-fabric canopies over the walk to its entrance, palms alongside (campus tour video)
-  'Centre for Nano Science and Engineering'(grp, b) {
-    const f = faceToward(b.poly, ...frontDir(b.poly));
-    const g = groupOnFace(f, 0, 0);
-    for (let i = -1; i <= 1; i++) {
-      const x = i * 4.2;
-      const sail = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.1, 4, 1, true), new THREE.MeshStandardMaterial({ color: '#f7f6f2', roughness: 0.6, side: THREE.DoubleSide }));
-      sail.rotation.y = Math.PI / 4; sail.position.set(x, 3.0, 3.2); sail.castShadow = true; g.add(sail);
-      g.add(cyl(0.07, 0.07, 3.0, '#c9ccce', 6, x - 1.5, 0, 3.2 - 1.5), cyl(0.07, 0.07, 3.0, '#c9ccce', 6, x + 1.5, 0, 3.2 + 1.5));
-    }
-    grp.add(g);
   },
   // The Aerospace department's roofs, shaped like an aircraft's swept wings (seen in a drone shot and on
   // the satellite view): two kite-shaped roofs, each with a ridge along its leading edge. Coordinates in
@@ -907,18 +888,13 @@ function constructionSite(b) {
     c.add(top); grp.add(c);
     cranes.push(top);
   }
-  // site board
   if (!ug) return { grp, update: (dt, time) => { cranes[0].rotation.y = Math.sin(time * 0.07 + cx) * 1.3; } };
-  const f = faceToward(poly, 0, -1);
-  const g = groupOnFace(f, 0, 0.1);
-  g.add(sign('NEW UG COMPLEX - WORK IN PROGRESS', 6.4, 0.75, { bg: '#ffffff', fg: '#2f4f7a', size: 64 }, 1.0));
-  grp.add(g);
   return { grp, update: (dt, time) => { cranes[0].rotation.y = Math.sin(time * 0.08) * 1.2; cranes[1].rotation.y = 2 + Math.sin(time * 0.06 + 1) * 0.9; } };
 }
 
 // ---------------------------------------------------------------- all of them
 // Buildings that have a Blender-made model (models/<name>.glb, modelled in world coordinates on the
-// same footprint). The hand-coded building shows until the model has loaded, and stays if it fails.
+// same footprint). The hand-coded building shows until the model has loaded, and stays if it fails. A design in src/designs.js replaces both.
 const MODEL_OF = {
   'Main Building': 'main_building', Library: 'library', Nesara: 'nesara', Kabini: 'kabini', OPB: 'opb',
   'Student Council Office': 'student_council', 'Sarvam Complex': 'sarvam', 'UG office': 'ug_office', 'UG labs': 'ug_labs',
@@ -965,13 +941,9 @@ export function buildBuildings(list) {
     if (b.kind === 'construction') { const s = constructionSite(b); grp = s.grp; updates.push(s.update); }
     else {
       grp = makeBuilding(b);
-      const name = MODEL_OF[b.key];
+      const name = DESIGN[b.key] ? null : MODEL_OF[b.key];
       if (!name) { const style = WALL_OF[b.key] || b.style; plain.push({ b, style, designed: !!DESIGN[b.key], floors: floorsOf(b.h), door: doorOf.get(b.key), trim: TRIM[style] || TRIM[b.style] || '#e3dccb', cx, cz }); }
-      if (DESIGN[b.key]) designs.push({ x0: Math.min(...b.poly.map((p) => p[0])), x1: Math.max(...b.poly.map((p) => p[0])), z0: Math.min(...b.poly.map((p) => p[1])), z1: Math.max(...b.poly.map((p) => p[1])), go() {   // its own walls and parts replace the painted ones (src/design.js)
-        const k = new Kit(b, floorsOf(b.h)); DESIGN[b.key].build(k); this.fine = null;
-        for (const o of k.done().children.slice()) { grp.add(o); if (o.userData.fine) this.fine = o; }
-        for (const o of grp.children) if (o.userData.part === 'wall') o.visible = false;
-      } });
+      if (DESIGN[b.key]) designs.push({ b, grp, big: null, fine: null, x0: Math.min(...b.poly.map((p) => p[0])), x1: Math.max(...b.poly.map((p) => p[0])), z0: Math.min(...b.poly.map((p) => p[1])), z1: Math.max(...b.poly.map((p) => p[1])) });
       if (name) waiting.push({ cx, cz, go: () => loadModel(name).then((m) => { if (!m) return; for (const o of grp.children) o.visible = false; grp.add(m); }) });
     }
     grp.name = b.key;   // tapping a building finds its card by this
@@ -989,16 +961,30 @@ export function buildBuildings(list) {
     lodGroup.add(t.lod);
     t.geos = null;
   }
+  // ---- buildings with a design of their own (src/design.js). Their big parts are made when they come near, the thin bars and frames only close by:
+  // one piece at a time, the nearest first, so riding stays smooth. Both are thrown away again further off, so a phone never holds the whole campus.
+  const CLOSE = isTouch ? 30 : 48; let pause = 0;
+  function makePart(d, part) {
+    const t0 = performance.now(), k = new Kit(d.b, floorsOf(d.b.h), part); DESIGN[d.b.key].build(k); d[part] = k.done(); d.grp.add(d[part]);
+    if (part === 'big') plain2(d, false);
+    pause = Math.min(30, (performance.now() - t0) / 4 | 0);   // a slow phone gets a longer rest before the next piece
+  }
+  // the painted walls make way for the designed ones, and the plain roof too if the design brings its own
+  function plain2(d, on) { const all = DESIGN[d.b.key].bare; for (const o of d.grp.children) if (o !== d.big && o !== d.fine && (all || o.userData.part === 'wall')) o.visible = on; }
+  function drop(d, part) { d[part].traverse((o) => { if (o.geometry) o.geometry.dispose(); }); d.grp.remove(d[part]); d[part] = null; if (part === 'big') plain2(d, true); }
   // near: full buildings within this many units of the spot the camera looks at (more when zoomed out)
   const NEAR = isTouch ? 100 : 135;   // phones: a little less in full detail
   function setNear(px, pz, range = 1) {
     const R = NEAR * Math.max(1, range);
-    let next = null, best = R;   // designs are built one at a time so riding stays smooth, the nearest building first
+    let job = null, part = '', best = 1e9;
     for (const d of designs) {
       const far = Math.hypot(Math.max(d.x0 - px, 0, px - d.x1), Math.max(d.z0 - pz, 0, pz - d.z1));   // from its nearest side
-      if (d.go) { if (far < best) { best = far; next = d; } } else if (d.fine) d.fine.visible = far < (isTouch ? 30 : 48);   // thin bars and frames only close by
+      if (d.fine) { d.fine.visible = far < CLOSE; if (far > CLOSE + 60) drop(d, 'fine'); }
+      else if (d.big && far > R + 90) drop(d, 'big');
+      const want = !d.big ? far < R && 'big' : !d.fine && far < CLOSE + 8 && 'fine', turn = far + (want === 'fine' ? 25 : 0);
+      if (want && turn < best) { best = turn; job = d; part = want; }
     }
-    if (next) { next.go(); next.go = null; }
+    if (pause > 0) pause--; else if (job) makePart(job, part);
     // a landmark's detailed model downloads only when you get close to it; until then its simple version stands there
     for (let i = waiting.length - 1; i >= 0; i--) if (Math.hypot(waiting[i].cx - px, waiting[i].cz - pz) < R * 0.8) waiting.splice(i, 1)[0].go();
     for (const t of tiles.values()) {

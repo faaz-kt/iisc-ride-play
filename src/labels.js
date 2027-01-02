@@ -1,8 +1,8 @@
 // Floating name boards over every named building, for the view from above only: there they fade in near the middle and fade
 // out again, so the map never looks cluttered. While you ride, nothing is written in the air: the box at the top says where you are.
 import * as THREE from 'three';
-import { FONT, centroid } from './kit.js?v=270102140909';
-import { pointInPoly, nearestOnPoly } from './util.js?v=270102140909';
+import { FONT, centroid } from './kit.js?v=270102215313';
+import { pointInPoly, nearestOnPoly } from './util.js?v=270102215313';
 
 const SHOW = 26, HIDE = 38;      // fully visible inside SHOW units, gone beyond HIDE
 

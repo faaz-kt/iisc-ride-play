@@ -1,11 +1,11 @@
 // The hand-made part of the map. src/data.js is what the survey says; this file is what makes it a picture:
 // where trees are cleared, which special trees stand where, and how the ground is painted.
 // Real places, real species; only the crowding is thinned so the buildings can be seen.
-import { roads, beside, hand } from './waylook.js?v=270102140909';
-import { trees as RAW, treeSpecies, buildings } from './data.js?v=270102140909';
-import { DOORS, doorStrip, stoneStrip } from './doors.js?v=270102140909';
-import { pointInPoly } from './util.js?v=270102140909';
-import { plantings } from './design.js?v=270102140909';
+import { roads, beside, hand } from './waylook.js?v=270102215313';
+import { trees as RAW, treeSpecies, buildings } from './data.js?v=270102215313';
+import { DOORS, doorStrip, stoneStrip, openGround, pavedGround } from './doors.js?v=270102215313';
+import { pointInPoly } from './util.js?v=270102215313';
+import { plantings } from './design.js?v=270102215313';
 
 for (const s of ['pine', 'fig', 'bare', 'slim']) if (!treeSpecies.includes(s)) treeSpecies.push(s);
 const S = (name) => treeSpecies.indexOf(name);
@@ -23,6 +23,7 @@ export const CLEAR = [
   [[-141, -69], [-131, -75.5], [-121, -68.5], [-112, -59], [-121.5, -43.5], [-131, -47.5]],   // round Sarvam, so its doors and shops can be seen
   [[72, -414.5], [92, -414.5], [92, -402.5], [72, -402.5]],    // in front of the Centre for Neuroscience's terrace
   ...DOORS.map((d) => doorStrip(d, Math.min(2.6, d.len / 2))),   // the way in to every department and hostel
+  ...openGround(),                                             // lawns that are open in real photos
   stoneStrip('Supercomputer Education and Research Centre', -1), stoneStrip('Computer Science and Automation', -1),   // name stones on the lawn
   stoneStrip('Centre for Product Design and Manufacturing (CPDM)', 1),
 ];
@@ -33,6 +34,7 @@ export const PAVED = [
   { poly: [[60.9, 19.5], [67.35, 19.5], [67.2, 22.5], [60.8, 22.5]], skip: [1, 3] },                       // the walk to its door
   { poly: [[61.0, -35.0], [70.0, -35.0], [70.1, -32.2], [63.4, -32.2], [63.4, -26.8], [70.3, -26.8], [70.35, -24.0], [61.0, -24.0]], skip: [1, 5, 7], kind: 'drive' },   // OPB's drive: in at one gate, past the porch, out at the other
   { poly: [[58.9, -44.4], [60.95, -44.4], [60.95, -14.6], [58.9, -14.6]], skip: [1, 3], y: 0.021 },        // the strip along its front
+  ...pavedGround(),                                           // yards and drives that belong to a building's design
 ];
 
 // ---- hand-placed trees: [x, z, crown radius, species], after the walk-video stills of the Main Building:
@@ -105,6 +107,7 @@ function compose() {
   return out;
 }
 export const trees = compose();
+for (const [x, z, r, kind] of plantings('trees')) trees.push([x, z, r, S(kind)]);   // trees that belong to a building's design (a courtyard, a garden)
 
 // ---- groves: from the air the Main Building stands in a sea of trees, packed solid behind it and off both ends
 export const groves = { bushes: [], under: [] };
@@ -181,7 +184,7 @@ export function paintGround(g) {
 // where no grass grows beside each road: its footpaths, hedges and gutters (src/ground.js). [line, width]
 export function bareStrips() {
   const out = [];
-  for (const d of DOORS) if (d.to) out.push([[[d.mid[0], d.mid[1]], [d.mid[0] + d.n[0] * d.to, d.mid[1] + d.n[1] * d.to]], 1.7]);
+  for (const d of DOORS) if (d.to) out.push([[[d.at[0], d.at[1]], [d.at[0] + d.n[0] * d.to, d.at[1] + d.n[1] * d.to]], 1.7]);
   for (const r of roads) {
     if (r.kind === 'highway') continue;
     if (r.kind === 'foot') { out.push([r.pts, r.surface === 'dirt' ? r.w * 0.6 : r.w + 0.3]); continue; }

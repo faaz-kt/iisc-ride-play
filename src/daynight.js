@@ -2,11 +2,11 @@
 // button cycles Live -> Day -> Sunset -> Night. ?time=21 in the address sets a fixed hour.
 // At night: dark blue sky, moonlight, the street lamps glow with pools of light, windows light up.
 import * as THREE from 'three';
-import { setHeritageNight } from './heritage.js?v=270102140909';
-import { NIGHT } from './buildings.js?v=270102140909';
-import { LEAF } from './foliage.js?v=270102140909';
-import { lightSigns } from './kit.js?v=270102140909';
-import { SKY, moveSun } from './world.js?v=270102140909';
+import { setHeritageNight } from './heritage.js?v=270102215313';
+import { NIGHT } from './buildings.js?v=270102215313';
+import { LEAF } from './foliage.js?v=270102215313';
+import { lightSigns } from './kit.js?v=270102215313';
+import { SKY, moveSun } from './world.js?v=270102215313';
 
 const KEYS = [   // hour, sky top, horizon, fog, hemisphere sky, hemi ground, hemi k, sun colour, sun k, exposure, night
   [0, '#0b1630', '#1c2a4a', '#1e2b48', '#5670b6', '#2a2a36', 0.8, '#a9c0ff', 0.85, 1.2, 1],
@@ -65,7 +65,7 @@ export function buildDayNight({ scene, renderer, hemi, sun }) {
     lightSigns(k); NIGHT.set(k); setHeritageNight(Math.max(0, (k - 0.25) / 0.75)); LEAF.light.value = 1 - k * 0.8;
     // windows of the Blender-made buildings: their glass materials (named by colour: dark blue-grey) glow too
     if (!glassMats || glassAge++ > 20) { glassAge = 0; glassMats = new Set(); scene.traverse((o) => { if (o.isMesh && isGlass(o.material)) { glassMats.add(o.material); if (!o.material.userData.sky) { o.material.userData.sky = true; o.material.color.lerp(new THREE.Color('#6f93c4'), 0.55); } } }); }
-    for (const m of glassMats) { m.emissive.set('#ffc46e'); m.emissiveIntensity = k * (m.name === 'mb_glass' ? 0.02 : 0.85); }   // the Main Building's rooms are dark at night
+    for (const m of glassMats) { m.emissive.set('#dfeaea'); m.emissiveIntensity = k * (m.name === 'mb_glass' ? 0.02 : 0.85); }   // the Main Building's rooms are dark at night
     document.body.classList.toggle('night', k > 0.5);
   }
   return function update(dt) {

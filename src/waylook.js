@@ -1,13 +1,13 @@
 // How each road and path really looks: how wide it is, how it is marked and what runs along it. Noted from a walk-through
 // video of the campus (Oct 2025). src/data.js only knows where they go. main.js imports this first, so everything else
 // (traffic, lamps, trees, the map) already works with the real widths.
-import { roads } from './data.js?v=270102140909';
+import { roads } from './data.js?v=270102215313';
 
 export const wayName = (r) => r.name.replace(/'+$/, '').replace(/ \d+$/, '');
 
 // w: width of the asphalt (1 = 2 m), line: white edge lines, dash: broken centre line,
 // walk: what the footpath beside it is made of, sides: where it runs ('both' or a compass side), walkW: its width,
-// wall: a low granite wall on that side, earth: bare red earth and dry leaves along the edge
+// slim: slim grey street lamps (Faaz's night video), not the green ones, wall: a low granite wall on that side, earth: bare red earth and dry leaves along the edge
 const BRICK = { walk: 'pavers', walkW: 0.75, line: true };
 const LOOK = {
   'Gulmohar Marg': { w: 3.5, line: true, dash: true, walk: 'pavers', walkW: 0.9, sides: 'both' },
@@ -18,7 +18,7 @@ const LOOK = {
   'Tala Marg': { w: 2.9, ...BRICK, sides: 'W' }, 'Mahogany Marg': { w: 2.9, ...BRICK, sides: 'N' },
   'Madhuka Marg': { w: 2.9, ...BRICK, sides: 'N' }, 'Mandhara Marg': { w: 2.9, ...BRICK, sides: 'S' },
   'Student Council Rd': { w: 2.9, ...BRICK, sides: 'S' }, 'Arjuna Marg': { w: 2.9, ...BRICK, sides: 'N' },
-  'Bank Rd': { w: 2.9, ...BRICK, sides: 'E' }, 'IISc Rd': { w: 2.9, ...BRICK, sides: 'S' },
+  'Bank Rd': { w: 2.9, ...BRICK, sides: 'E', slim: true }, 'IISc Rd': { w: 2.9, ...BRICK, sides: 'S' },
 };
 const MAIN = { w: 2.6, line: true, earth: true }, MINOR = { w: 2.1, earth: true };
 

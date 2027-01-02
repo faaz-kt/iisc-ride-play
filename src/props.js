@@ -3,13 +3,15 @@
 // Everything that repeats (cycles, lamps...) is instanced so tablets stay smooth.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat, box, cyl, shadowed, signBoard, centroid, faceToward, edgeNormal, area, FONT } from './kit.js?v=270102140909';
-import { trees, CLEAR } from './art.js?v=270102140909';
-import { points, roads, buildings, lawns, BOUNDARY, g } from './data.js?v=270102140909';
-import { isTouch } from './controls.js?v=270102140909';
-import { pointInPoly } from './util.js?v=270102140909';
-import { loadModel, instanceModel } from './models.js?v=270102140909';
-import { NIGHT } from './buildings.js?v=270102140909';
+import { mat, box, cyl, shadowed, centroid, faceToward, edgeNormal, area, FONT } from './kit.js?v=270102215313';
+import { trees, CLEAR } from './art.js?v=270102215313';
+import { points, roads, buildings, lawns, BOUNDARY, g } from './data.js?v=270102215313';
+import { isTouch } from './controls.js?v=270102215313';
+import { pointInPoly } from './util.js?v=270102215313';
+import { loadModel, instanceModel } from './models.js?v=270102215313';
+import { NIGHT } from './buildings.js?v=270102215313';
+import { LIGHTS, DESIGN } from './design.js?v=270102215313';
+import { DOORS } from './doors.js?v=270102215313';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
@@ -141,11 +143,11 @@ function busStop(root, colliders) {
   g.add(box(5.4, 0.2, 2.0, '#2f9e83', 0, 2.6, 0));
   g.add(box(5.0, 1.8, 0.1, '#cfe6ee', 0, 0.5, -0.35));
   g.add(box(4.0, 0.15, 0.7, '#8a6a4a', 0, 0.55, 0));
-  const s = signBoard('BUS STOP', 1.9, 0.55, { bg: '#ffd23f', fg: '#23323d', size: 80 }); s.position.set(0, 2.25, 0.95); g.add(s);
   root.add(g);
   loadModel('bus_stop').then((m) => {
     if (!m) return;
     for (const o of g.children) o.visible = false;
+    m.traverse((o) => { if (o.userData && o.userData.sign) o.visible = false; });   // the words on it were invented: a plain blue edge instead
     m.scale.setScalar(1.45); g.add(m);
   });
   colliders.push({ x: g.position.x, z: g.position.z, r: 1.6 });
@@ -161,16 +163,27 @@ function postBox(root, colliders) {
   colliders.push({ x: g.position.x, z: g.position.z, r: 0.5 });
 }
 
-function kiosk(root, colliders, name, text, awning, sign) {
+// A small campus shop, like the kiosks in the campus tour video: cream walls, a counter under a half-raised rolling shutter, shelves with goods, and a
+// red tiled or a blue-grey sheet roof that comes forward over the counter on two thin posts. Nothing is written on it: no photo shows a name.
+// All its parts are one mesh, each with its own colour. more(block, round): what makes this shop different
+const paint = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+function kiosk(root, colliders, name, { wall = '#e9dcbf', roof = '#b9614a', tiled = true, goods = ['#b8433c', '#d9a441', '#4f7f9a', '#6b8f4e', '#e6e0d2'] } = {}, more = () => {}) {
   if (!points[name]) return;
-  const [x, z] = points[name];
-  const g = facingRoad(x, z);
-  g.add(box(3.2, 2.0, 2.2, '#f4efe4'));
-  g.add(box(3.8, 0.18, 1.2, awning, 0, 2.1, 1.4));
-  for (const sx of [-1.7, 1.7]) g.add(box(0.1, 2.1, 0.1, '#6b6b6b', sx, 0, 1.95));
-  const s = signBoard(text, 3.0, 0.6, { bg: sign[0], fg: sign[1], size: 74 }); s.position.set(0, 2.55, 1.12); g.add(s);
-  root.add(g);
-  colliders.push({ x: g.position.x, z: g.position.z, r: 1.8 });
+  const g = facingRoad(...points[name]), parts = [];
+  const put = (geo, color) => { const q = geo.index ? geo.toNonIndexed() : geo, n = q.attributes.position.count, c = new THREE.Color(color), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } q.setAttribute('color', new THREE.BufferAttribute(a, 3)); q.deleteAttribute('uv'); parts.push(q); };
+  const block = (w, h, d, color, x, y, z, tilt = 0) => put(new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y + h / 2, z), color);   // y: its foot, +z: towards the road
+  const round = (r0, r1, h, color, x, y, z, seg = 10) => put(new THREE.CylinderGeometry(r1, r0, h, seg).translate(x, y + h / 2, z), color);
+  block(2.9, 0.09, 2.7, '#a9a294', 0, 0, 0.4);                                                              // the floor it stands on
+  block(2.3, 1.46, 0.08, wall, 0, 0.09, -0.76); for (const s of [-1, 1]) block(0.08, 1.4, 1.52, wall, s * 1.11, 0.09, 0); block(0.52, 1.36, 0.08, wall, -0.89, 0.09, 0.72);
+  block(2.34, 0.3, 0.1, '#8f4a3c', 0, 0.05, -0.77); for (const s of [-1, 1]) block(0.1, 0.3, 1.54, '#8f4a3c', s * 1.115, 0.05, 0);   // a darker foot all round
+  block(1.66, 0.52, 0.3, wall, 0.3, 0.09, 0.62); block(1.72, 0.05, 0.44, '#8a6648', 0.3, 0.61, 0.66);          // the counter
+  block(2.1, 1.3, 0.02, '#3b3733', 0, 0.1, -0.7); for (let i = 0; i < 3; i++) { block(1.96, 0.03, 0.24, '#7b6650', 0.02, 0.44 + i * 0.3, -0.57); for (let j = 0; j < 9; j++) block(0.15, 0.13 + ((i * 7 + j * 5) % 4) * 0.03, 0.14, goods[(i * 3 + j * 2) % goods.length], -0.84 + j * 0.215, 0.47 + i * 0.3, -0.56); }
+  block(1.64, 0.32, 0.05, '#98a2a6', 0.3, 1.1, 0.72); for (let i = 0; i < 5; i++) block(1.64, 0.014, 0.07, '#79858a', 0.3, 1.12 + i * 0.06, 0.725); block(1.7, 0.12, 0.17, '#879196', 0.3, 1.4, 0.7);   // the shutter
+  const T = 0.16, y = (z) => 1.56 - Math.tan(T) * (z - 0.3);                                                 // the roof slopes down to the road
+  block(2.84, 0.05, 2.5, roof, 0, 1.56, 0.3, T); for (let i = 0; i < (tiled ? 12 : 18); i++) { if (tiled) block(2.88, 0.03, 0.05, '#a3523d', 0, y(-0.84 + i * 0.208) + 0.045, -0.84 + i * 0.208, T); else block(0.05, 0.03, 2.5, '#8b9ba6', -1.36 + i * 0.16, 1.605, 0.3, T); }
+  for (const s of [-1.28, 1.28]) block(0.07, y(1.42) - 0.08, 0.07, '#6b6f70', s, 0.09, 1.42);
+  more(block, round, put); const m = shadowed(new THREE.Mesh(mergeGeometries(parts), paint)); g.add(m); root.add(g);
+  colliders.push({ x: g.position.x, z: g.position.z, r: 1.4 });
   return g;
 }
 
@@ -199,10 +212,13 @@ function goalposts(root) {
   }
 }
 
+// the cycle repair shop: a sheet roof, tyres on the wall and in a pile, a tool box, a foot pump
 function repairStand(root, colliders) {
-  const g = kiosk(root, colliders, 'Bicycle Repair Shop', 'CYCLE REPAIR', '#2f78c4', ['#ffd23f', '#23323d']);
-  if (!g) return;
-  for (let i = 0; i < 3; i++) { const t = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.1, 6, 14), mat('#262626'))); t.rotation.x = Math.PI / 2; t.position.set(2.3, 0.1 + i * 0.2, 1.2); g.add(t); }
+  kiosk(root, colliders, 'Bicycle Repair Shop', { wall: '#cfd3cf', roof: '#9fb0ba', tiled: false, goods: ['#2f3133', '#8a8f92', '#b8433c', '#3c6f9c', '#55585a'] }, (block, round, put) => {
+    const tyre = (x, y, z, flat) => put(new THREE.TorusGeometry(0.27, 0.035, 5, 16)[flat ? 'rotateX' : 'rotateY'](Math.PI / 2).translate(x, y, z), '#232425');
+    for (const [y, z] of [[1.05, -0.35], [1.02, 0.25], [0.55, -0.1]]) tyre(1.2, y, z, false); for (let i = 0; i < 4; i++) tyre(-1.1, 0.13 + i * 0.07, 1.15, true);
+    block(0.42, 0.18, 0.22, '#3c6f9c', 0.75, 0.09, 1.2); block(0.42, 0.03, 0.04, '#c9ccce', 0.75, 0.3, 1.2); round(0.03, 0.03, 0.42, '#b8433c', 0.2, 0.09, 1.25, 6); block(0.22, 0.03, 0.03, '#2f3133', 0.2, 0.51, 1.25);
+  });
 }
 
 // ---------------------------------------------------------------- instanced things
@@ -379,13 +395,13 @@ function parked(root, colliders) {
 function lamps(root, colliders) {
   const spots = [];
   for (const r of roads) {
-    if (r.kind !== 'main' || r.garden) continue;
-    const grey = r.earth || r.walk === 'bands'; let carry = 0, side = 1;
+    if ((r.kind !== 'main' && r.kind !== 'minor') || r.garden) continue;
+    const small = r.kind === 'minor', gap = small ? 16 : 13, grey = small || r.earth || r.slim || r.walk === 'bands'; let carry = small ? 8 : 0, side = 1;   // small roads: a slim grey post every 32 m
     for (let i = 0; i < r.pts.length - 1; i++) {
       const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1];
       const len = Math.hypot(bx - ax, bz - az); if (len < 0.01) continue;
       const dx = (bx - ax) / len, dz = (bz - az) / len;
-      for (let d = 13 - carry; d < len; d += 13) {
+      for (let d = gap - carry; d < len; d += gap) {
         const off = r.w / 2 + (r.walks && r.walks.includes(side) && r.walkW ? r.walkW + 0.4 : 0.8);
         const x = ax + dx * d + -dz * off * side, z = az + dz * d + dx * off * side;
         side = -side;
@@ -393,14 +409,14 @@ function lamps(root, colliders) {
         if (onRoad.d < onRoad.w / 2 + 0.6 || CLEAR.some((c) => pointInPoly(x, z, c)) || !pointInPoly(x, z, BOUNDARY) || inBuilding(x, z) || spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 6)) continue;
         spots.push([x, z, Math.atan2(dz * side, -dx * side), grey]);
       }
-      carry = (len - (13 - carry)) % 13;
+      carry = (carry + len) % gap;
     }
   }
   const pole = new THREE.CylinderGeometry(0.07, 0.1, 3.6, 6).translate(0, 1.8, 0);
   const arm = new THREE.BoxGeometry(0.08, 0.08, 0.7).translate(0, 3.55, 0.3);
   const head = new THREE.BoxGeometry(0.34, 0.16, 0.5).translate(0, 3.5, 0.62);
   const poles = new THREE.InstancedMesh(mergeGeometries([pole, arm]), mat('#3c5a4a'), spots.length);
-  const heads = new THREE.InstancedMesh(head, new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffe08a', emissiveIntensity: 0.35 }), spots.length);
+  const heads = new THREE.InstancedMesh(head, new THREE.MeshStandardMaterial({ color: '#f4f7f8', emissive: '#e4f0fa', emissiveIntensity: 0.35 }), spots.length);
   spots.forEach(([x, z, a], i) => { _q.setFromAxisAngle(UP, a); _m.compose(_p.set(x, 0, z), _q, _s); poles.setMatrixAt(i, _m); heads.setMatrixAt(i, _m); colliders.push({ x, z, r: 0.22 }); });
   poles.castShadow = true;
   root.add(poles, heads);
@@ -409,14 +425,30 @@ function lamps(root, colliders) {
   // only the lamps near the camera are drawn (the whole campus has well over a thousand)
   let model = null, last = null;
   const plain = spots.map(([x, z, a]) => { _q.setFromAxisAngle(UP, a); return new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), _q.clone(), new THREE.Vector3(1, 1, 1)); });
-  // warm pools of light on the ground under each lamp, at night
+  // at night: cold white pools of light on the ground under each lamp and in front of each entrance (Faaz's night videos, Jan 2027)
   const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-    const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,210,130,0.85)'); gr.addColorStop(1, 'rgba(255,190,100,0)');
+    const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(222,236,244,0.66)'); gr.addColorStop(0.4, 'rgba(214,231,242,0.34)'); gr.addColorStop(0.72, 'rgba(208,228,241,0.1)'); gr.addColorStop(1, 'rgba(205,228,244,0)');
     x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
-  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2), poolMat, spots.length);
+  const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // offset: drawn over the road, whose strips are pulled forward too
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(12, 12).rotateX(-Math.PI / 2), poolMat, spots.length);
   pools.renderOrder = 2; pools.frustumCulled = false; root.add(pools);
-  const poolM = spots.map(([x, z, a]) => new THREE.Matrix4().makeTranslation(x + Math.sin(a) * 0.7, 0.07, z + Math.cos(a) * 0.7));
+  const poolM = spots.map(([x, z, a]) => new THREE.Matrix4().makeTranslation(x + Math.sin(a) * 1.3, 0.05, z + Math.cos(a) * 1.3));
+  const ways = DOORS.map((d) => { const [s, o, y] = (DESIGN[d.b.key] || {}).lamp || [(DESIGN[d.b.key] || {}).door || 0, 1.3, Math.min(1.35, d.b.h * 0.7)]; return [d.mid[0] + d.n[1] * s + d.n[0] * o, y, d.mid[1] - d.n[0] * s + d.n[1] * o]; }), wayPools = new THREE.InstancedMesh(new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), poolMat, ways.length);
+  ways.forEach(([x, , z], i) => wayPools.setMatrixAt(i, _m.makeTranslation(x + DOORS[i].n[0] * 0.9, 0.072, z + DOORS[i].n[1] * 0.9))); wayPools.renderOrder = 2; wayPools.computeBoundingSphere(); root.add(wayPools);
+  // and a soft glow round every lamp
+  const tops = spots.map(([x, z, a, slim]) => { const o = slim ? 0.68 : 0.76; return [x + Math.sin(a) * o, slim ? 4.2 : 2.7, z + Math.cos(a) * o]; }), halo = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 4.4, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false,
+    map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [at, v] of [[0, 1], [0.08, 0.95], [0.15, 0.4], [0.38, 0.13], [1, 0]]) g.addColorStop(at, `rgba(226,240,252,${v})`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })() }));
+  halo.geometry.setAttribute('position', new THREE.Float32BufferAttribute(tops.concat(ways).flat(), 3)); halo.geometry.setAttribute('color', new THREE.Float32BufferAttribute(tops.map(() => [1, 1, 1]).concat(ways.map(() => [0.5, 0.5, 0.5])).flat(), 3)); halo.renderOrder = 3; root.add(halo);
+  // the nearest ones light the walls beside them (LIGHTS in src/design.js). Each fades in and out as it joins or leaves the list, so nothing jumps
+  let lx = 1e9, lz = 1e9;
+  function lightWalls(px, pz) {
+    if (Math.hypot(px - lx, pz - lz) < 0.5) return; lx = px; lz = pz;
+    for (const [list, from, n, force] of [[tops, 0, 6, 1.1], [ways, 6, 4, 1.9]]) {
+      const best = [];   // the n + 1 nearest, in order
+      for (const p of list) { const d = Math.hypot(p[0] - px, p[2] - pz); if (best.length > n && d >= best[n][0]) continue; let i = best.length; while (i > 0 && best[i - 1][0] > d) i--; best.splice(i, 0, [d, p]); if (best.length > n + 1) best.pop(); }
+      const edge = best.length > n ? best[n][0] : 1e3; for (let i = 0; i < n; i++) if (best[i]) LIGHTS.value[from + i].set(...best[i][1], force * Math.min(1, (edge - best[i][0]) / 6)); else LIGHTS.value[from + i].w = 0;
+    }
+  }
   // the slim grey posts of the inner roads, on a base painted yellow and black
   const slim = (() => {
     const P = [], C = [], col = new THREE.Color(), put = (g, hex) => { const n = g.index ? g.toNonIndexed() : g; col.set(hex); for (let i = 0; i < n.attributes.position.count; i++) { P.push(n.attributes.position.getX(i), n.attributes.position.getY(i), n.attributes.position.getZ(i)); C.push(col.r, col.g, col.b); } };
@@ -424,7 +456,7 @@ function lamps(root, colliders) {
     put(new THREE.CylinderGeometry(0.035, 0.055, 4.0, 7).translate(0, 2.3, 0), '#b9bdbd'); put(new THREE.BoxGeometry(0.05, 0.05, 0.62).translate(0, 4.28, 0.28), '#b9bdbd');
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
     const im = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), spots.length); im.castShadow = true; im.frustumCulled = false; root.add(im);
-    const hd = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.05, 0.42).translate(0, 4.25, 0.66), new THREE.MeshLambertMaterial({ color: '#eef0ee', emissive: '#ffe2ae', emissiveIntensity: 0 }), spots.length); hd.frustumCulled = false; root.add(hd);
+    const hd = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.05, 0.42).translate(0, 4.25, 0.66), new THREE.MeshLambertMaterial({ color: '#eef0ee', emissive: '#e4f0fa', emissiveIntensity: 0 }), spots.length); hd.frustumCulled = false; root.add(hd);
     return [im, hd];
   })();
   let bulbMats = null;
@@ -444,9 +476,9 @@ function lamps(root, colliders) {
   }
   instanceModel(root, 'lamp_post', ms).then((parts) => { if (parts) { poles.visible = false; heads.visible = false; model = parts; last = null; } });
   return (px, pz, range = 1) => {
-    poolMat.opacity = NIGHT.k; pools.visible = NIGHT.k > 0.02;
+    const on = NIGHT.k > 0.02; poolMat.opacity = NIGHT.k; halo.material.opacity = NIGHT.k; pools.visible = wayPools.visible = halo.visible = on; if (on) lightWalls(px, pz);
     if (model && !bulbMats) bulbMats = model.map((im) => im.material).filter((m) => /bulb|lamp_glass|light/i.test(m.name));
-    for (const m of bulbMats || []) { m.emissive = m.emissive || new THREE.Color(); m.emissive.set('#ffd27a'); m.emissiveIntensity = 0.2 + NIGHT.k * 2.2; }
+    for (const m of bulbMats || []) { m.emissive = m.emissive || new THREE.Color(); m.emissive.set('#e4f0fa'); m.emissiveIntensity = 0.2 + NIGHT.k * 2.2; }
     heads.material.emissiveIntensity = 0.35 + NIGHT.k * 2; slim[1].material.emissiveIntensity = NIGHT.k * 2.4;
     const R = (isTouch ? 105 : 150) * Math.max(1, range);
     if (!last || Math.hypot(px - last.px, pz - last.pz) > 10 || Math.abs(R - last.R) > 5) pack(px, pz, R);
@@ -641,8 +673,10 @@ export function buildProps(root) {
   busStop(root, colliders);
   postBox(root, colliders);
   repairStand(root, colliders);
-  kiosk(root, colliders, 'Medical Store', 'MEDICAL STORE', '#2fa36b', ['#ffffff', '#2f8a4a']);
-  kiosk(root, colliders, 'Juice Centre', 'JUICE CENTRE', '#ff9f1c', ['#ff7a3d', '#ffffff']);
+  kiosk(root, colliders, 'Medical Store', { goods: ['#f2f2ee', '#9fc0cf', '#e6e0d2', '#6fa08a', '#d6dde0'] });
+  kiosk(root, colliders, 'Juice Centre', {}, (block, round) => {   // baskets of fruit and glasses on the counter, two stools in front
+    for (const [x, c] of [[-0.3, '#e08a2c'], [0.05, '#d9b43a'], [0.4, '#7f9f3a']]) { round(0.1, 0.15, 0.1, '#9a7a4f', x, 0.66, 0.68); for (const [a, b] of [[-0.05, 0.02], [0.05, 0.03], [0, -0.05], [0, 0.01]]) round(0.03, 0.045, 0.07, c, x + a, 0.74 + (a === 0 && b > 0 ? 0.04 : 0), 0.68 + b, 6); }
+    for (let i = 0; i < 4; i++) round(0.025, 0.035, 0.1, '#dfe8e6', 0.72 + i * 0.09, 0.66, 0.7, 6); for (const x of [-0.5, 0.35]) { round(0.13, 0.15, 0.03, '#b8433c', x, 0.36, 1.3); round(0.1, 0.06, 0.27, '#8a8f92', x, 0.09, 1.3, 6); } });
   gazebo(root, colliders);
   benches(root, colliders);
   palms(root, colliders);

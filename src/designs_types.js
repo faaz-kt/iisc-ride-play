@@ -22,7 +22,7 @@ const WAYS = {
 // ---- windows. y = the floor they are on
 const WINDOWS = {
   hood(k, s, y, o) { k.window(s, y + 0.46, 1, 0.84, { frame: o.frame, nx: 2, glass: GLASS, hood: [o.band, 0.36, 0.08, 0.12], sill: o.band }); },
-  box(k, s, y, o) { k.window(s, y + 0.46, 1.1, 0.84, { frame: o.frame, nx: 3, glass: GLASS, surround: [o.trim, 0.2, 0.08] }); },
+  box(k, s, y, o) { k.window(s, y + 0.46, 1.1, 0.84, { frame: o.frame, nx: 3, glass: GLASS, ...(y > 7.5 ? { hood: [o.trim, 0.24, 0.08, 0.08] } : { surround: [o.trim, 0.2, 0.08] }) }); },   // high up, where you see less: only a sunshade
   pair(k, s, y, o) { for (const d of [-0.4, 0.4]) k.window(s + d, y + 0.42, 0.56, 0.92, { frame: o.frame, nx: 1, ny: 2, glass: GLASS }); k.box(s - 0.78, s + 0.78, y + 1.38, y + 1.46, 0, 0.34, o.band); k.box(s - 0.06, s + 0.06, y + 0.42, y + 1.38, 0, 0.12, o.trim); },
   tall(k, s, y, o) { k.box(s - 0.52, s + 0.52, y + 0.1, y + 0.42, 0, 0.05, o.accent || o.band); k.window(s, y + 0.44, 1.04, 0.96, { frame: o.frame, nx: 2, ny: 2, glass: GLASS }); k.box(s - 0.6, s + 0.6, y + 1.42, y + 1.49, 0, 0.26, o.band); },
   wide(k, s, y, o, step) { k.window(s, y + 0.5, step - 0.45, 0.78, { frame: o.frame, nx: 4, glass: GLASS }); k.box(s - step / 2, s + step / 2, y + 1.3, y + 1.4, 0, 0.4, o.band); },
@@ -110,9 +110,7 @@ export const DESIGNS_T = {
   // offices, classrooms, shops
   'Admin offices, CSSP, Choksi Hall': rooms({ ...GRANITE, wall: '#b9b1a1', win: 'tall', accent: '#cfc4ab', post: 0.2, way: 'frame', line: 0.22 }),
   'Lecture Hall Complex, GATE office, CCE': rooms({ ...GRANITE, wall: '#b3aa9a', win: 'wide', post: 0.26, way: 'slab', step: 3 }),
-  'Archives and Publication Cell': rooms({ ...GRANITE, win: 'pair', line: 0.2, way: 'arch', shrubs: 4 }),
   'bldg -71,161': rooms({ ...GRANITE, win: 'box', way: 'wing', step: 2 }),
-  'bldg 114,162': rooms({ ...CREAM, win: 'hood', line: 0.16, way: 'frame', accent: '#c58a63' }),
   'Janata Bazaar': rooms({ ...CREAM, wall: '#efdcae', win: 'wide', way: 'wing', accent: '#3f7f95', step: 2.6, shrubs: 1 }),
   'BSNL Customer Service Centre': rooms({ ...PLAIN, wall: '#e6ddcb', win: 'wide', line: 0.3, band: '#4d78a3', way: 'wing', accent: '#4d78a3', step: 2.7 }),
   'Oral D': rooms({ ...PLAIN, win: 'pair', line: 0.14, way: 'slab' }),
