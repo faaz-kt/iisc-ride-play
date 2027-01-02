@@ -1,0 +1,36 @@
+# The pictures that tools/checks/shots.py takes. Change a line, push it to the branch work-2-jan, and GitHub's computers make them.
+# name | hour | where the camera stands | what it looks at | angle      ("@name" = measured from that building's front wall: along, up, out)
+
+# the heritage buildings
+Main Building | 11 | 115.5,0.95,-62 | 111,3.2,-31 | 60
+OPB | 11 | 70,0.95,-41 | 85,1.6,-43 | 60
+Library | 11 | 60,0.95,-108 | 60,3,-125 | 62
+
+# buildings that have a design of their own
+Hoysala House | 11 | @x3 | 9.5,0.95,2.6 | 1.5,1.5,0.3 | 68
+Alumni office | 11 | @bldg 114,162 | -6,0.95,8 | -2,1.1,0 | 62
+Faculty Club | 11 | @Faculty Club | -4.5,0.95,7 | 1,1.1,0 | 64
+Archives pink house | 11 | @Archives | 3,0.95,8 | 0,1.2,0 | 62
+BPCL hostel | 11 | @BPCL hostel | 6,0.95,11 | 0,2.2,0 | 64
+C Block | 11 | @C Block (approx) | 5,0.95,11 | 0,2.2,0 | 64
+New Boys Hostel | 11 | @New Boys Hostel | 4,0.95,14 | 0,4,0 | 66
+IDR Building | 11 | @IDR Building | 10,0.95,20 | 0,7,0 | 72
+CeNSE | 11 | @Centre for Nano Science and Engineering | 4,0.95,13 | 0,3,0 | 66
+Biological Sciences | 11 | @Division of Biological Sciences | 4,0.95,14 | 0,2.6,0 | 64
+CSA | 11 | @Computer Science and Automation | 5,0.95,12 | 0,3,0 | 62
+Mechanical | 11 | @Mechanical Engineering | 5,0.95,14 | 0,2.4,0 | 62
+
+# the small shops
+Cycle repair shop | 11 | -43,0.95,-20 | -44,0.8,-15 | 50
+Medical Store | 11 | 18.5,0.95,39.5 | 17,0.8,34.5 | 50
+Juice Centre | 11 | -124.2,0.95,-41.2 | -120,0.8,-39.5 | 50
+
+# after dark
+Main Building | 20 | 115.5,0.95,-62 | 111,3.2,-31 | 60
+Hoysala House | 20 | @x3 | 9.5,0.95,2.6 | 1.5,1.5,0.3 | 68
+Alumni office | 20 | @bldg 114,162 | -6,0.95,8 | -2,1.1,0 | 62
+Faculty Club | 20 | @Faculty Club | -4.5,0.95,7 | 1,1.1,0 | 64
+Archives pink house | 20 | @Archives | 3,0.95,8 | 0,1.2,0 | 62
+BPCL hostel | 20 | @BPCL hostel | 6,0.95,11 | 0,2.2,0 | 64
+C Block | 20 | @C Block (approx) | 5,0.95,11 | 0,2.2,0 | 64
+CeNSE | 20 | @Centre for Nano Science and Engineering | 4,0.95,13 | 0,3,0 | 66
