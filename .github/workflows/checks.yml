@@ -1,0 +1,87 @@
+# Runs the game's checks on GitHub's computers (free for a public project), so no laptop has to do the heavy work.
+# It starts when something is pushed to the branch work-2-jan, and only there. The live page is not touched.
+# Answers: on the run's Summary page (Actions tab). Pictures: in the branch check-pictures, which each run writes anew.
+name: Game checks
+
+on:
+  push:
+    branches: [work-2-jan]
+    paths: ['index.html', 'style.css', 'src/**', 'models/**', 'tools/checks/**', '.github/workflows/checks.yml']
+
+permissions:
+  contents: read
+
+# a newer push stops the run of the older one
+concurrency:
+  group: game-checks
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: crash, run: 'python tools/checks/crash.py && python tools/checks/inroad.py' }
+          - { name: cards_mouse, run: 'python tools/checks/cards.py' }
+          - { name: cards_touch, run: 'python tools/checks/cards.py --touch' }
+          - { name: cost_upright, run: 'python tools/checks/cost_all.py out/cost_upright --portrait' }
+          - { name: cost_sideways, run: 'python tools/checks/cost_all.py out/cost_sideways' }
+          - { name: cost_night, run: 'python tools/checks/cost_all.py out/cost_night --portrait --time 20' }
+          - { name: shots, run: 'python tools/checks/shots.py out tools/checks/shots.txt' }
+          - { name: fronts_day_1, run: 'python tools/checks/fronts.py out/fronts_day_1 11 "" 0' }
+          - { name: fronts_day_2, run: 'python tools/checks/fronts.py out/fronts_day_2 11 "" 45' }
+          - { name: fronts_day_3, run: 'python tools/checks/fronts.py out/fronts_day_3 11 "" 90' }
+          - { name: fronts_night_1, run: 'python tools/checks/fronts.py out/fronts_night_1 20 "" 0' }
+          - { name: fronts_night_2, run: 'python tools/checks/fronts.py out/fronts_night_2 20 "" 45' }
+          - { name: fronts_night_3, run: 'python tools/checks/fronts.py out/fronts_night_3 20 "" 90' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Get a browser
+        run: |
+          pip install --quiet playwright pillow
+          playwright install --with-deps chromium > /dev/null
+      - name: Run the check
+        run: |
+          mkdir -p out
+          python -m http.server 8765 --bind 127.0.0.1 > /dev/null 2>&1 &
+          sleep 2
+          set -o pipefail
+          ( ${{ matrix.run }} ) 2>&1 | tee out/${{ matrix.name }}.txt
+      - name: Put the answer on the summary page
+        if: always()
+        run: |
+          { echo "### ${{ matrix.name }}"; echo '```'; tail -n 60 out/${{ matrix.name }}.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-${{ matrix.name }}
+          path: out
+          retention-days: 7
+
+  save:
+    name: save the pictures
+    needs: check
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # only this step may write, and it only writes the branch check-pictures
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Put them in the branch check-pictures
+        run: |
+          cd out
+          ls -l
+          git init -q -b check-pictures
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Pictures and answers of run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" check-pictures
